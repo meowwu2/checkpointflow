@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+.local/
+.checkpointflow/
+feishu-source.html
