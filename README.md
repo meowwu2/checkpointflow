@@ -61,10 +61,16 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 
 | 操作 | 参数 | 结果 |
 | --- | --- | --- |
-| `write_json` | `path`, `data` | 同目录临时文件原子替换；返回路径、字节数、SHA-256 |
+| `write_json` | `path`, `data`；可选 `on_conflict` | 相同字节不重写，否则按策略发布；返回路径、字节数、SHA-256 |
 | `hash_file` | `path` | 流式读取文件；返回路径、字节数、SHA-256 |
-| `collect` | `path` | 把直接依赖的结果写入 JSON；返回产物元数据 |
+| `collect` | `path`；可选 `on_conflict` | 把直接依赖的结果写入 JSON，使用相同的发布策略 |
 | `fail_once` | 无 | 故障注入示例：第一次失败，之后成功 |
+
+文件发布的 `on_conflict` 默认为 `replace`。目标文件字节相同时直接复用，保留文件时间戳；
+不同内容会原子替换。需要保护已有不同内容时，可以设置 `"on_conflict": "error"`，
+此时步骤失败并保留原文件，解决冲突后再恢复。同内容在这两种策略下都能成功续跑。
+比较以实际规范化 JSON 字节为准，格式不同也算冲突；目录和非常规文件目标会被拒绝。
+该策略仅作用于实际执行的写入；恢复中跳过的成功步骤仍不会自动校验文件。
 
 未知字段、未知操作、重复身份、非法路径、缺失依赖和依赖环均会被拒绝。
 `plan` 只校验和规划，不创建数据库或产物；可用 `--workdir` 指定路径校验的基准。
@@ -94,6 +100,7 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 ## 开发记录
 
 - [设计与取舍](docs/design/0001-durable-runner.md)
+- [重复发布与冲突策略](docs/design/0002-convergent-publication.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [十天路线图](docs/ROADMAP.md)
