@@ -16,9 +16,11 @@ def main() -> None:
             root / "checkpointflow", target / "checkpointflow",
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
-        zipapp.create_archive(
-            target, output, main="checkpointflow.cli:main", compressed=True,
+        (target / "__main__.py").write_text(
+            "from checkpointflow.cli import main\nraise SystemExit(main())\n",
+            encoding="utf-8",
         )
+        zipapp.create_archive(target, output, compressed=True)
     print(output)
 
 

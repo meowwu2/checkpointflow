@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "recover-a-report-pipeline",
+  "tasks": [
+    {"id": "prepare", "op": "write_json", "params": {"path": "data/source.json", "data": {"project": "CheckpointFlow", "records": [3, 5, 8]}}},
+    {"id": "gate", "op": "fail_once", "needs": ["prepare"]},
+    {"id": "digest", "op": "hash_file", "needs": ["gate"], "params": {"path": "data/source.json"}},
+    {"id": "report", "op": "collect", "needs": ["prepare", "digest"], "params": {"path": "report.json"}}
+  ]
+}

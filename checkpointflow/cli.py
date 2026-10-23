@@ -1,13 +1,59 @@
 """Command line entry point."""
 
 import argparse
+import json
+from pathlib import Path
+import sys
 
 from . import __version__
+from .journal import Journal, JournalError
+from .locking import RunLockedError
+from .model import WorkflowError, load_workflow, workflow_digest
+from .runner import inspect_run, resume_run, run_workflow, validate_workflow
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="checkpointflow")
     parser.add_argument("--version", action="version", version=__version__)
-    parser.parse_args(argv)
-    parser.print_help()
-    return 0
+    commands = parser.add_subparsers(dest="command")
+    planning = commands.add_parser("plan", help="validate a workflow without executing it")
+    planning.add_argument("workflow", type=Path)
+    planning.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
+    running = commands.add_parser("run", help="start a new durable run")
+    running.add_argument("workflow", type=Path)
+    running.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
+    running.add_argument("--run-id")
+    running.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    for name, help_text in (
+        ("resume", "continue a stored run after failure or interruption"),
+        ("inspect", "show persisted task states"),
+        ("events", "show the execution journal in sequence order"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("run_id")
+        command.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        return 0
+    try:
+        if args.command == "plan":
+            workflow = load_workflow(args.workflow)
+            result = {"name": workflow.name, "digest": workflow_digest(workflow),
+                      "order": [task.id for task in validate_workflow(workflow, args.workdir)]}
+        elif args.command == "run":
+            result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id)
+        elif args.command == "resume":
+            result = resume_run(args.db, args.run_id)
+        else:
+            if not args.db.is_file():
+                raise WorkflowError(f"journal does not exist: {args.db}")
+            with Journal(args.db) as journal:
+                result = (inspect_run(journal, args.run_id) if args.command == "inspect"
+                          else {"run_id": args.run_id, "events": journal.events(args.run_id)})
+        print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
+        return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
+    except (WorkflowError, JournalError, RunLockedError, OSError, ValueError) as exc:
+        print(json.dumps({"error": str(exc), "type": type(exc).__name__}, ensure_ascii=True),
+              file=sys.stderr)
+        return 2
