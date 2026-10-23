@@ -37,7 +37,7 @@ SQLite 日志，最后组合运行锁、内置文件操作、执行协调和 CLI
 - 包含真实子进程骤停、独立进程争锁、事务回滚、失败续跑、定义篡改和结构化 CLI 错误场景。
 - `python tools/build_zipapp.py` 与 `python -I -S dist/checkpointflow.pyz --version`：通过。
 - 独立归档测试在禁用 site 包与 PYTHONPATH 的解释器中执行计划、失败与恢复：通过。
-- `git diff --check`：通过。远端矩阵 CI 状态另记于 DEVELOPMENT，不以本地结果替代。
+- `git diff --check`：通过。后续文档提交 `bf4e81e9b6b695a878301e8bc0de80b526930443` 所含相同核心代码已通过 Windows/Ubuntu × Python 3.11/3.13 四组 CI；运行链接与对应提交记于 DEVELOPMENT。
 
 ### 区间说明
 
