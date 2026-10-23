@@ -1,0 +1,338 @@
+"""Transactional SQLite checkpoints and an append-only execution event log.
+
+The runner owns the operating-system lock for a run. SQLite transactions also
+guard each state transition, so even separate Journal connections cannot start
+the same task twice or commit task state without its corresponding event.
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sqlite3
+from typing import Iterator
+
+
+class JournalError(RuntimeError):
+    """A checkpoint could not be read or a journal transition was rejected."""
+
+
+_SCHEMA_VERSION = 1
+_SCHEMA = (
+    """CREATE TABLE runs (
+        id TEXT PRIMARY KEY,
+        workflow_digest TEXT NOT NULL,
+        workflow_json TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('running', 'succeeded', 'failed'))
+    )""",
+    """CREATE TABLE tasks (
+        run_id TEXT NOT NULL REFERENCES runs(id),
+        task_id TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'succeeded', 'failed')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        result_json TEXT,
+        error TEXT,
+        PRIMARY KEY (run_id, task_id),
+        UNIQUE (run_id, position)
+    )""",
+    """CREATE TABLE events (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id TEXT NOT NULL REFERENCES runs(id),
+        kind TEXT NOT NULL,
+        task_id TEXT,
+        payload_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (run_id, task_id) REFERENCES tasks(run_id, task_id)
+    )""",
+    "CREATE INDEX events_run_seq ON events(run_id, seq)",
+)
+
+
+def _encode_json(value: object) -> str:
+    try:
+        return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError, OverflowError, RecursionError) as exc:
+        raise JournalError(f"Value is not JSON serializable: {exc}") from exc
+
+
+def _decode_json(value: str) -> object:
+    try:
+        return json.loads(value, parse_constant=_reject_json_constant)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise JournalError(f"Invalid JSON in journal: {exc}") from exc
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Non-finite JSON number: {value}")
+
+
+class Journal:
+    """Open or create a durable checkpoint journal at ``path``.
+
+    Journal instances are intended to be used in a single thread. Separate
+    connections coordinate through SQLite's write lock and a five-second busy
+    timeout. A runner must hold its run lock across command execution as well.
+    """
+
+    def __init__(self, path: Path | str):
+        self.path = Path(path)
+        self._connection: sqlite3.Connection | None = None
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._connection = sqlite3.connect(str(self.path), isolation_level=None, timeout=5)
+            self._connection.row_factory = sqlite3.Row
+            self._connection.execute("PRAGMA foreign_keys = ON")
+            self._connection.execute("PRAGMA journal_mode = WAL")
+            self._connection.execute("PRAGMA synchronous = FULL")
+            with self._transaction() as connection:
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                if version > _SCHEMA_VERSION:
+                    raise JournalError(
+                        f"Journal schema version {version} is newer than supported version {_SCHEMA_VERSION}"
+                    )
+                if version == 0:
+                    for statement in _SCHEMA:
+                        connection.execute(statement)
+                    connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+        except (OSError, sqlite3.Error, JournalError) as exc:
+            self.close()
+            if isinstance(exc, JournalError):
+                raise
+            raise JournalError(f"Cannot open journal {self.path}: {exc}") from exc
+
+    def __enter__(self) -> Journal:
+        self._db()
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close the database; calling this more than once is safe."""
+        if self._connection is not None:
+            self._connection.close()
+            self._connection = None
+
+    def _db(self) -> sqlite3.Connection:
+        if self._connection is None:
+            raise JournalError("Journal is closed")
+        return self._connection
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        connection = self._db()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                yield connection
+                connection.commit()
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Journal transaction failed: {exc}") from exc
+
+    @staticmethod
+    def _run(connection: sqlite3.Connection, run_id: str) -> sqlite3.Row:
+        row = connection.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if row is None:
+            raise JournalError(f"Unknown run: {run_id}")
+        return row
+
+    @staticmethod
+    def _task(connection: sqlite3.Connection, run_id: str, task_id: str) -> sqlite3.Row:
+        Journal._run(connection, run_id)
+        row = connection.execute(
+            "SELECT * FROM tasks WHERE run_id = ? AND task_id = ?", (run_id, task_id)
+        ).fetchone()
+        if row is None:
+            raise JournalError(f"Unknown task {task_id!r} in run {run_id!r}")
+        return row
+
+    @staticmethod
+    def _event(
+        connection: sqlite3.Connection,
+        run_id: str,
+        kind: str,
+        task_id: str | None = None,
+        payload: object = None,
+    ) -> None:
+        connection.execute(
+            "INSERT INTO events (run_id, kind, task_id, payload_json, created_at) VALUES (?, ?, ?, ?, ?)",
+            (run_id, kind, task_id, _encode_json(payload), datetime.now(timezone.utc).isoformat()),
+        )
+
+    def initialize_run(
+        self, run_id: str, workflow_digest: str, workflow_json: str, task_ids: tuple[str, ...]
+    ) -> None:
+        """Atomically create the run, pending tasks, and its creation event."""
+        if not isinstance(run_id, str) or not run_id:
+            raise JournalError("Run id must be a nonempty string")
+        if not isinstance(workflow_digest, str) or not workflow_digest:
+            raise JournalError("Workflow digest must be a nonempty string")
+        _decode_json(workflow_json)
+        if any(not isinstance(task_id, str) or not task_id for task_id in task_ids):
+            raise JournalError("Task ids must be nonempty strings")
+        if len(task_ids) != len(set(task_ids)):
+            raise JournalError("Task ids must be unique within a run")
+        with self._transaction() as connection:
+            if connection.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone():
+                raise JournalError(f"Run already exists: {run_id}")
+            connection.execute(
+                "INSERT INTO runs (id, workflow_digest, workflow_json, status) VALUES (?, ?, ?, 'running')",
+                (run_id, workflow_digest, workflow_json),
+            )
+            connection.executemany(
+                "INSERT INTO tasks (run_id, task_id, position, status) VALUES (?, ?, ?, 'pending')",
+                ((run_id, task_id, position) for position, task_id in enumerate(task_ids)),
+            )
+            self._event(connection, run_id, "run_created", payload={"digest": workflow_digest})
+
+    def get_run(self, run_id: str) -> dict:
+        """Return the immutable workflow identity and current run status."""
+        try:
+            row = self._run(self._db(), run_id)
+            return {
+                "id": row["id"],
+                "digest": row["workflow_digest"],
+                "workflow_json": row["workflow_json"],
+                "status": row["status"],
+            }
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read run {run_id!r}: {exc}") from exc
+
+    def task_states(self, run_id: str) -> dict:
+        """Return task checkpoints in workflow order, with decoded results."""
+        try:
+            connection = self._db()
+            self._run(connection, run_id)
+            rows = connection.execute(
+                "SELECT * FROM tasks WHERE run_id = ? ORDER BY position", (run_id,)
+            ).fetchall()
+            return {
+                row["task_id"]: {
+                    "status": row["status"],
+                    "attempts": row["attempts"],
+                    "result": _decode_json(row["result_json"]) if row["result_json"] is not None else None,
+                    "error": row["error"],
+                }
+                for row in rows
+            }
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read task states for {run_id!r}: {exc}") from exc
+
+    def start_task(self, run_id: str, task_id: str) -> int:
+        """Move a pending or failed task to running and increment attempts."""
+        with self._transaction() as connection:
+            run = self._run(connection, run_id)
+            if run["status"] == "succeeded":
+                raise JournalError(f"Run has already succeeded: {run_id}")
+            row = self._task(connection, run_id, task_id)
+            if row["status"] not in ("pending", "failed"):
+                raise JournalError(f"Cannot start task {task_id!r} with status {row['status']!r}")
+            attempts = row["attempts"] + 1
+            connection.execute(
+                "UPDATE tasks SET status = 'running', attempts = ?, result_json = NULL, error = NULL "
+                "WHERE run_id = ? AND task_id = ?",
+                (attempts, run_id, task_id),
+            )
+            connection.execute("UPDATE runs SET status = 'running' WHERE id = ?", (run_id,))
+            self._event(connection, run_id, "task_started", task_id, {"attempt": attempts})
+            return attempts
+
+    def succeed_task(self, run_id: str, task_id: str, result: object) -> None:
+        """Commit a JSON result and its success event in one transaction."""
+        result_json = _encode_json(result)
+        with self._transaction() as connection:
+            row = self._task(connection, run_id, task_id)
+            if row["status"] != "running":
+                raise JournalError(f"Cannot succeed task {task_id!r} with status {row['status']!r}")
+            connection.execute(
+                "UPDATE tasks SET status = 'succeeded', result_json = ?, error = NULL "
+                "WHERE run_id = ? AND task_id = ?",
+                (result_json, run_id, task_id),
+            )
+            self._event(connection, run_id, "task_succeeded", task_id, {"result": result})
+
+    def fail_task(self, run_id: str, task_id: str, error: str) -> None:
+        """Commit a failure checkpoint and event, retaining its attempt count."""
+        if not isinstance(error, str):
+            raise JournalError("Task error must be a string")
+        with self._transaction() as connection:
+            row = self._task(connection, run_id, task_id)
+            if row["status"] != "running":
+                raise JournalError(f"Cannot fail task {task_id!r} with status {row['status']!r}")
+            connection.execute(
+                "UPDATE tasks SET status = 'failed', result_json = NULL, error = ? "
+                "WHERE run_id = ? AND task_id = ?",
+                (error, run_id, task_id),
+            )
+            self._event(connection, run_id, "task_failed", task_id, {"error": error})
+
+    def finish_run(self, run_id: str, status: str) -> None:
+        """Finish a run; success requires every task to have succeeded."""
+        if status not in ("succeeded", "failed"):
+            raise JournalError(f"Invalid final run status: {status!r}")
+        with self._transaction() as connection:
+            row = self._run(connection, run_id)
+            if row["status"] == "succeeded":
+                if status == "succeeded":
+                    return
+                raise JournalError(f"Cannot change a succeeded run to failed: {run_id}")
+            if status == "succeeded" and connection.execute(
+                "SELECT 1 FROM tasks WHERE run_id = ? AND status != 'succeeded' LIMIT 1", (run_id,)
+            ).fetchone():
+                raise JournalError(f"Cannot succeed run with unfinished tasks: {run_id}")
+            if connection.execute(
+                "SELECT 1 FROM tasks WHERE run_id = ? AND status = 'running' LIMIT 1", (run_id,)
+            ).fetchone():
+                raise JournalError(f"Cannot finish run with running tasks: {run_id}")
+            if row["status"] == status:
+                return
+            connection.execute("UPDATE runs SET status = ? WHERE id = ?", (status, run_id))
+            self._event(connection, run_id, f"run_{status}")
+
+    def recover_interrupted(self, run_id: str) -> int:
+        """Reset interrupted attempts for retry, preserving completed results."""
+        with self._transaction() as connection:
+            run = self._run(connection, run_id)
+            if run["status"] == "succeeded":
+                return 0
+            rows = connection.execute(
+                "SELECT task_id, attempts FROM tasks WHERE run_id = ? AND status = 'running' ORDER BY position",
+                (run_id,),
+            ).fetchall()
+            for row in rows:
+                connection.execute(
+                    "UPDATE tasks SET status = 'pending', result_json = NULL, error = NULL "
+                    "WHERE run_id = ? AND task_id = ?",
+                    (run_id, row["task_id"]),
+                )
+                self._event(
+                    connection, run_id, "task_interrupted", row["task_id"], {"attempt": row["attempts"]}
+                )
+            connection.execute("UPDATE runs SET status = 'running' WHERE id = ?", (run_id,))
+            return len(rows)
+
+    def events(self, run_id: str) -> list[dict]:
+        """Return this run's committed events in increasing sequence order."""
+        try:
+            connection = self._db()
+            self._run(connection, run_id)
+            return [
+                {
+                    "seq": row["seq"],
+                    "kind": row["kind"],
+                    "task_id": row["task_id"],
+                    "payload": _decode_json(row["payload_json"]),
+                    "created_at": row["created_at"],
+                }
+                for row in connection.execute(
+                    "SELECT * FROM events WHERE run_id = ? ORDER BY seq", (run_id,)
+                )
+            ]
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read events for {run_id!r}: {exc}") from exc
