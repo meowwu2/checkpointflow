@@ -1,11 +1,16 @@
 # CheckpointFlow
 
-CheckpointFlow 是一个本地任务编排引擎。目标是在进程中断、任务失败后，
-通过 SQLite 执行日志恢复工作流，并明确显示哪些步骤已完成、哪些需要重试。
+一个使用 Python 标准库与 SQLite 的本地任务编排引擎。
+用 JSON 定义有依赖关系的文件任务，失败或进程中断后从持久化检查点继续执行，
+保留已经记录成功的步骤，并用事件日志解释每次尝试。
+
+适用于本地报告生成、数据处理和可复现的文件流水线。当前版本串行执行，
+提供确定性 DAG 规划、事务化状态与事件、跨平台运行锁和恢复 CLI。
 
 ## 离线运行
 
-需要 Python 3.11 或更新版本；核心运行与测试只使用标准库，无需 pip 安装。
+需要 Python 3.11 或更新版本，以及包含 SQLite 的标准 Python 安装。
+从仓库根目录运行，无需安装第三方依赖或启动服务。
 
 ```sh
 python -m checkpointflow --version
@@ -14,5 +19,86 @@ python tools/build_zipapp.py
 python dist/checkpointflow.pyz --version
 ```
 
-初始版本提供可离线运行的包入口。工作流校验、持久化执行日志与恢复执行正在分阶段实现。
-所有功能以真实提交记录推进；未实现的能力不会作为已完成能力展示。
+构建生成 `dist/checkpointflow.pyz`；将该文件复制到有 Python 的机器后即可运行。
+`pip install .` 是可选的常规打包方式，需要本机已有构建后端或允许下载；上面的 zipapp 路径可完全离线构建。
+
+## 体验一次失败与恢复
+
+```sh
+python -m checkpointflow plan examples/recovery.json
+python -m checkpointflow run examples/recovery.json --db .local/demo/journal.sqlite --workdir .local/demo/work --run-id demo
+```
+
+示例 `fail_once` 步骤会在第一次尝试主动失败，`run` 退出码为 **1**。
+已经成功的 `prepare` 步骤及其文件会保留。再执行：
+
+```sh
+python -m checkpointflow resume demo --db .local/demo/journal.sqlite
+python -m checkpointflow inspect demo --db .local/demo/journal.sqlite
+python -m checkpointflow events demo --db .local/demo/journal.sqlite
+```
+
+恢复成功后得到 `.local/demo/work/data/source.json`、`report.json` 和 SQLite 日志。
+`prepare` 的尝试数仍为 1，`gate` 的尝试数为 2；`events` 按提交顺序展示状态变化。
+恢复使用数据库中保存的工作流快照和工作目录，不依赖原始 JSON 文件仍然存在。
+同一数据库中的运行 ID 不可重复创建；再次体验时使用新的 ID 和工作目录。
+
+所有命令也可通过 `python dist/checkpointflow.pyz ...` 执行。
+
+## 定义工作流
+
+```json
+{
+  "version": 1,
+  "name": "build-report",
+  "tasks": [
+    {"id": "source", "op": "write_json", "params": {"path": "source.json", "data": {"value": 42}}},
+    {"id": "digest", "op": "hash_file", "needs": ["source"], "params": {"path": "source.json"}},
+    {"id": "report", "op": "collect", "needs": ["digest"], "params": {"path": "report.json"}}
+  ]
+}
+```
+
+| 操作 | 参数 | 结果 |
+| --- | --- | --- |
+| `write_json` | `path`, `data` | 同目录临时文件原子替换；返回路径、字节数、SHA-256 |
+| `hash_file` | `path` | 流式读取文件；返回路径、字节数、SHA-256 |
+| `collect` | `path` | 把直接依赖的结果写入 JSON；返回产物元数据 |
+| `fail_once` | 无 | 故障注入示例：第一次失败，之后成功 |
+
+未知字段、未知操作、重复身份、非法路径、缺失依赖和依赖环均会被拒绝。
+`plan` 只校验和规划，不创建数据库或产物；可用 `--workdir` 指定路径校验的基准。
+多个步骤同时就绪时按步骤 ID 字典序执行；任务声明顺序不影响工作流指纹。
+
+## 持久化与恢复边界
+
+- SQLite 的每次状态转换与对应事件在同一事务内提交，启用 WAL 与 `synchronous=FULL`。
+- 操作系统锁保护同一运行的执行区间；进程退出后自动释放。残留 `.lock` 文件不代表仍持锁。
+- 失败即停止，恢复保留成功步骤，重试失败或中断步骤；成功步骤的外部文件目前不会自动重新校验。
+- 文件写入与 SQLite 提交之间存在中断窗口，因此采用 **至少执行一次** 的尝试语义。未记录成功的操作可能再次执行。
+- 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
+
+当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
+网络文件系统、分布式调度、并行 worker、自动退避、备份迁移和产物完整性检查尚未实现。
+
+## 命令与退出码
+
+成功输出为 JSON；配置、读取或锁错误输出 JSON 到标准错误流。
+
+| 退出码 | 含义 |
+| --- | --- |
+| `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
+| `1` | `run` / `resume` 中的步骤执行失败，运行可以检查或恢复 |
+| `2` | 配置、参数、日志读取或互斥锁错误 |
+
+## 开发记录
+
+- [设计与取舍](docs/design/0001-durable-runner.md)
+- [开发、测试与过程记录](docs/DEVELOPMENT.md)
+- [连续开发里程碑](docs/MILESTONES.md)
+- [十天路线图](docs/ROADMAP.md)
+- [五个后续方向](docs/TODO.md)
+- [来源要求对应关系](docs/SOURCE_REQUIREMENTS.md)
+
+核心、测试和文档均使用 AI 辅助编写，结果以真实执行证据与 Git 历史为准。
+该仓库按用户要求保持私有，提交会随着实际完成的功能持续增加。
