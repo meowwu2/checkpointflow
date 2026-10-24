@@ -7,9 +7,10 @@ import re
 
 from .journal import Journal
 from .locking import run_lock
-from .model import Workflow, WorkflowError, canonical_json, parse_workflow, workflow_digest
+from .model import Workflow, WorkflowError, canonical_json, workflow_digest
 from .operations import execute_operation, validate_operation
 from .planner import plan
+from .snapshot import load_run_definition
 
 
 def _validate_run_id(run_id: str) -> None:
@@ -86,18 +87,5 @@ def resume_run(database: Path | str, run_id: str) -> dict:
         raise WorkflowError(f"journal does not exist: {database}")
     with run_lock(database, run_id), Journal(database) as journal:
         run = journal.get_run(run_id)
-        try:
-            snapshot = json.loads(run["workflow_json"])
-        except (ValueError, TypeError, RecursionError) as exc:
-            raise WorkflowError("stored workflow snapshot is not valid JSON") from exc
-        if not isinstance(snapshot, dict) or set(snapshot) != {"workflow", "workdir"}:
-            raise WorkflowError("stored snapshot must contain workflow and workdir")
-        if not isinstance(snapshot["workdir"], str) or not snapshot["workdir"] or "\0" in snapshot["workdir"]:
-            raise WorkflowError("stored work directory must be a nonempty path string")
-        workflow = parse_workflow(snapshot["workflow"])
-        if workflow_digest(workflow) != run["digest"]:
-            raise WorkflowError("stored workflow does not match its fingerprint")
-        root = Path(snapshot["workdir"])
-        if not root.is_absolute():
-            raise WorkflowError("stored work directory must be absolute")
-        return _execute(journal, run_id, workflow, root.resolve())
+        workflow, root = load_run_definition(run)
+        return _execute(journal, run_id, workflow, root)

@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from . import __version__
+from .integrity import check_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
 from .model import WorkflowError, load_workflow, workflow_digest
@@ -28,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
         ("resume", "continue a stored run after failure or interruption"),
         ("inspect", "show persisted task states"),
         ("events", "show the execution journal in sequence order"),
+        ("check", "verify recorded output artifacts without changing the run"),
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("run_id")
@@ -45,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id)
         elif args.command == "resume":
             result = resume_run(args.db, args.run_id)
+        elif args.command == "check":
+            result = check_run(args.db, args.run_id)
         else:
             if not args.db.is_file():
                 raise WorkflowError(f"journal does not exist: {args.db}")
@@ -52,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = (inspect_run(journal, args.run_id) if args.command == "inspect"
                           else {"run_id": args.run_id, "events": journal.events(args.run_id)})
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
+        if args.command == "check":
+            return 0 if result["ok"] else 1
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
     except (WorkflowError, JournalError, RunLockedError, OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc), "type": type(exc).__name__}, ensure_ascii=True),

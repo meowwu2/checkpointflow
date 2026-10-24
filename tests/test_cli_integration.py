@@ -227,6 +227,13 @@ class CliIntegrationTest(unittest.TestCase):
             )
             self.assert_result(result, exit_code)
         self.assertTrue((self.workdir / "report.json").is_file())
+        checked = subprocess.run(
+            [*command, "check", "archive", "--db", str(self.database)], cwd=self.root,
+            capture_output=True, text=True, encoding="utf-8", timeout=20,
+        )
+        report = self.assert_result(checked, 0)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["summary"]["checked"], 2)
 
 
 if __name__ == "__main__":

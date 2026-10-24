@@ -75,15 +75,33 @@ class Journal:
     Journal instances are intended to be used in a single thread. Separate
     connections coordinate through SQLite's write lock and a five-second busy
     timeout. A runner must hold its run lock across command execution as well.
+    ``read_only=True`` opens an existing journal without creating or upgrading
+    its schema, and rejects all state transitions.
     """
 
-    def __init__(self, path: Path | str):
+    def __init__(self, path: Path | str, *, read_only: bool = False):
         self.path = Path(path)
+        self._read_only = read_only
         self._connection: sqlite3.Connection | None = None
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self._connection = sqlite3.connect(str(self.path), isolation_level=None, timeout=5)
+            if read_only:
+                self._connection = sqlite3.connect(
+                    self.path.resolve().as_uri() + "?mode=ro",
+                    uri=True, isolation_level=None, timeout=5,
+                )
+            else:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self._connection = sqlite3.connect(str(self.path), isolation_level=None, timeout=5)
             self._connection.row_factory = sqlite3.Row
+            if read_only:
+                self._connection.execute("PRAGMA query_only = ON")
+                version = self._connection.execute("PRAGMA user_version").fetchone()[0]
+                if version != _SCHEMA_VERSION:
+                    raise JournalError(
+                        f"Cannot open journal read-only: schema version {version}; "
+                        f"expected {_SCHEMA_VERSION}"
+                    )
+                return
             self._connection.execute("PRAGMA foreign_keys = ON")
             self._connection.execute("PRAGMA journal_mode = WAL")
             self._connection.execute("PRAGMA synchronous = FULL")
@@ -123,6 +141,8 @@ class Journal:
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
+        if self._read_only:
+            raise JournalError("Journal is read-only")
         connection = self._db()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -223,6 +243,26 @@ class Journal:
             }
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read task states for {run_id!r}: {exc}") from exc
+
+    def read_run_snapshot(self, run_id: str) -> tuple[dict, dict]:
+        """Read a run and its task states from one committed database snapshot.
+
+        A deferred read transaction keeps the two queries consistent while a
+        WAL writer continues committing transitions. It neither claims a run
+        nor obtains the write reservation used by state transitions.
+        """
+        connection = self._db()
+        try:
+            connection.execute("BEGIN")
+            try:
+                snapshot = self.get_run(run_id), self.task_states(run_id)
+                connection.commit()
+                return snapshot
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read run snapshot for {run_id!r}: {exc}") from exc
 
     def start_task(self, run_id: str, task_id: str) -> int:
         """Move a pending or failed task to running and increment attempts."""

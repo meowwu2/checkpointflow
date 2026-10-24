@@ -45,6 +45,23 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 
 所有命令也可通过 `python dist/checkpointflow.pyz ...` 执行。
 
+## 检查已发布的文件
+
+```sh
+python -m checkpointflow check demo --db .local/demo/journal.sqlite
+```
+
+`check` 对照已保存的大小与 SHA-256 检查成功的 `write_json` / `collect` 产物，
+报告匹配、缺失、内容变化、非法元数据、不可读或非常规文件。它不执行任务、不修复文件，
+也不重置成功检查点；原始工作流 JSON 已删除时仍可使用。
+JSON 中包含逐项期望/观测值、跳过原因、计数和总体 `ok`。
+`hash_file` 的结果属于输入读取，未成功的输出任务也不会作为已确认产物检查。
+
+检查发现差异时退出 1，全部匹配退出 0，数据库或定义错误退出 2。
+`ok` 仅表示检查范围内的文件匹配，仍需查看运行 `status` 和跳过项：
+失败运行的部分输出可能完好，零个可检查产物也可能返回 `ok: true`。
+这是当次只读诊断，不是持续监控；并发外部修改仍可能影响观察结果。
+
 ## 定义工作流
 
 ```json
@@ -85,7 +102,7 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 - 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
 
 当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
-网络文件系统、分布式调度、并行 worker、自动退避、备份迁移和产物完整性检查尚未实现。
+网络文件系统、分布式调度、并行 worker、自动退避、备份迁移和恢复前强制预检尚未实现。
 
 ## 命令与退出码
 
@@ -94,13 +111,14 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
-| `1` | `run` / `resume` 中的步骤执行失败，运行可以检查或恢复 |
+| `1` | `run` / `resume` 步骤失败，或 `check` 发现产物差异/无法验证；查看 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 
 ## 开发记录
 
 - [设计与取舍](docs/design/0001-durable-runner.md)
 - [重复发布与冲突策略](docs/design/0002-convergent-publication.md)
+- [只读产物完整性诊断](docs/design/0003-read-only-integrity.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [十天路线图](docs/ROADMAP.md)

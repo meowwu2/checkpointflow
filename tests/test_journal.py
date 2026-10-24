@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -192,6 +193,134 @@ class JournalTest(unittest.TestCase):
                 self.journal.initialize_run("invalid", "digest", workflow_json, ("one",))
         with self.assertRaises(JournalError):
             self.journal.get_run("invalid")
+
+    def test_read_only_queries_preserve_main_database_and_business_state(self):
+        self.journal.start_task("run-1", "first")
+        self.journal.succeed_task("run-1", "first", {"saved": "已完成"})
+        self.journal.start_task("run-1", "second")
+        self.journal.fail_task("run-1", "second", "retry later")
+        self.journal.finish_run("run-1", "failed")
+        expected_run = self.journal.get_run("run-1")
+        expected_states = self.journal.task_states("run-1")
+        expected_events = self.journal.events("run-1")
+        self.journal.close()
+        database_bytes = self.path.read_bytes()
+        with Journal(self.path, read_only=True) as reader:
+            self.assertEqual(reader.get_run("run-1"), expected_run)
+            self.assertEqual(reader.task_states("run-1"), expected_states)
+            self.assertEqual(reader.events("run-1"), expected_events)
+            self.assertEqual(reader.read_run_snapshot("run-1"), (expected_run, expected_states))
+            with self.assertRaisesRegex(JournalError, "Unknown run"):
+                reader.read_run_snapshot("missing")
+            # A rejected read must end its transaction so the connection remains usable.
+            self.assertEqual(reader.read_run_snapshot("run-1"), (expected_run, expected_states))
+        self.assertEqual(self.path.read_bytes(), database_bytes)
+        with Journal(self.path, read_only=True) as reader:
+            self.assertEqual(reader.events("run-1"), expected_events)
+            self.assertEqual(reader.task_states("run-1"), expected_states)
+
+    def test_read_only_missing_database_does_not_create_parents_or_files(self):
+        missing = self.path.parent / "absent" / "nested" / "journal.sqlite"
+        with self.assertRaises(JournalError):
+            Journal(missing, read_only=True)
+        self.assertFalse(missing.parent.parent.exists())
+        missing = self.path.with_name("absent.sqlite")
+        before = set(self.path.parent.iterdir())
+        with self.assertRaises(JournalError):
+            Journal(missing, read_only=True)
+        self.assertEqual(set(self.path.parent.iterdir()), before)
+
+    def test_read_only_rejects_mutations_including_completed_run_noops(self):
+        for task_id in ("first", "second"):
+            self.journal.start_task("run-1", task_id)
+            self.journal.succeed_task("run-1", task_id, None)
+        self.journal.finish_run("run-1", "succeeded")
+        expected_states = self.journal.task_states("run-1")
+        expected_events = self.journal.events("run-1")
+        with Journal(self.path, read_only=True) as reader:
+            mutations = (
+                lambda: reader.initialize_run("new", "digest", "{}", ("one",)),
+                lambda: reader.start_task("run-1", "first"),
+                lambda: reader.succeed_task("run-1", "first", {}),
+                lambda: reader.fail_task("run-1", "first", "failure"),
+                lambda: reader.finish_run("run-1", "succeeded"),
+                lambda: reader.recover_interrupted("run-1"),
+            )
+            for mutation in mutations:
+                with self.subTest(mutation=mutation), self.assertRaisesRegex(JournalError, "read-only"):
+                    mutation()
+            self.assertEqual(reader._db().execute("PRAGMA query_only").fetchone()[0], 1)
+            reader._db().execute("PRAGMA query_only = OFF")
+            # URI mode=ro still protects the connection if the connection-local flag changes.
+            with self.assertRaises(sqlite3.OperationalError):
+                reader._db().execute("UPDATE runs SET status = 'failed' WHERE id = 'run-1'")
+        self.assertEqual(self.journal.task_states("run-1"), expected_states)
+        self.assertEqual(self.journal.events("run-1"), expected_events)
+
+    def test_read_only_escapes_uri_filename_characters(self):
+        names = ["检查 # percent% journal.sqlite"]
+        if os.name != "nt":
+            names.append("检查?query # percent% journal.sqlite")
+        for name in names:
+            with self.subTest(name=name):
+                path = self.path.with_name(name)
+                with Journal(path) as writer:
+                    writer.initialize_run("escaped", "digest", "{}", ("one",))
+                with Journal(path, read_only=True) as reader:
+                    self.assertEqual(reader.get_run("escaped")["id"], "escaped")
+                    self.assertEqual(reader.task_states("escaped")["one"]["status"], "pending")
+
+    def test_read_only_observes_committed_wal_while_writer_is_open(self):
+        self.journal._db().execute("PRAGMA wal_autocheckpoint = 0")
+        self.journal._db().execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        checkpointed_bytes = self.path.read_bytes()
+        self.journal.start_task("run-1", "first")
+        self.journal.succeed_task("run-1", "first", {"from": "wal"})
+        self.assertGreater(Path(str(self.path) + "-wal").stat().st_size, 0)
+        self.assertEqual(self.path.read_bytes(), checkpointed_bytes)
+        with Journal(self.path, read_only=True) as reader:
+            run, states = reader.read_run_snapshot("run-1")
+            self.assertEqual(run["status"], "running")
+            self.assertEqual(states["first"]["status"], "succeeded")
+            self.assertEqual(states["first"]["result"], {"from": "wal"})
+            self.assertEqual(reader.events("run-1")[-1]["kind"], "task_succeeded")
+        self.assertEqual(self.path.read_bytes(), checkpointed_bytes)
+
+    def test_read_snapshot_stays_consistent_across_a_writer_commit(self):
+        self.journal.initialize_run("race", "digest", "{}", ("one",))
+        self.journal.start_task("race", "one")
+        interleaved = []
+        with Journal(self.path, read_only=True) as reader:
+            def commit_between_reads(statement):
+                if "SELECT * FROM tasks" in statement and not interleaved:
+                    interleaved.append(True)
+                    self.journal.succeed_task("race", "one", {"finished": True})
+                    self.journal.finish_run("race", "succeeded")
+
+            reader._db().set_trace_callback(commit_between_reads)
+            run, states = reader.read_run_snapshot("race")
+            reader._db().set_trace_callback(None)
+            self.assertEqual(interleaved, [True])
+            self.assertEqual(run["status"], "running")
+            self.assertEqual(states["one"]["status"], "running")
+            self.assertIsNone(states["one"]["result"])
+            later_run, later_states = reader.read_run_snapshot("race")
+            self.assertEqual(later_run["status"], "succeeded")
+            self.assertEqual(later_states["one"]["status"], "succeeded")
+
+    def test_read_only_rejects_uninitialized_and_newer_versions_without_upgrade(self):
+        for version in (0, 2):
+            with self.subTest(version=version):
+                path = self.path.with_name(f"version-{version}.sqlite")
+                with closing(sqlite3.connect(path)) as connection:
+                    connection.execute(f"PRAGMA user_version = {version}")
+                before = path.read_bytes()
+                with self.assertRaisesRegex(JournalError, f"schema version {version}"):
+                    Journal(path, read_only=True)
+                self.assertEqual(path.read_bytes(), before)
+                with closing(sqlite3.connect(path)) as connection:
+                    self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], version)
+                    self.assertEqual(connection.execute("SELECT name FROM sqlite_master").fetchall(), [])
 
 
 if __name__ == "__main__":
