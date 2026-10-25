@@ -62,6 +62,24 @@ JSON 中包含逐项期望/观测值、跳过原因、计数和总体 `ok`。
 失败运行的部分输出可能完好，零个可检查产物也可能返回 `ok: true`。
 这是当次只读诊断，不是持续监控；并发外部修改仍可能影响观察结果。
 
+## 日志一致性备份
+
+先准备一个已有的私有备份目录（例如 `.local/backups`），再执行：
+
+```sh
+python -m checkpointflow backup --db .local/demo/journal.sqlite --output .local/backups/demo-copy.sqlite
+python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
+```
+
+`backup` 复制整个日志，包含所有运行、状态和事件，以及活动 WAL 中已提交的数据。
+成功生成一个独立 SQLite 文件，返回绝对路径、字节数和 SHA-256；源运行状态不变。
+目标必须不存在，父目录必须已存在。源日志、伴随文件及任一运行的工作目录都不能作为备份目标。
+最终发布也拒绝覆盖抢先出现的文件。成功退出 0，错误退出 2。
+
+备份不复制产物，也不改写保存的绝对工作目录。需要续跑时，先停止原执行器，
+检查原工作目录与备份，再显式使用 `resume ... --db BACKUP`；不要让源日志与备份同时在同一目录执行。
+程序不会自动覆盖源日志、修复文件或重新执行成功步骤。
+
 ## 定义工作流
 
 ```json
@@ -102,7 +120,7 @@ JSON 中包含逐项期望/观测值、跳过原因、计数和总体 `ok`。
 - 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
 
 当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
-网络文件系统、分布式调度、并行 worker、自动退避、备份迁移和恢复前强制预检尚未实现。
+网络文件系统、分布式调度、并行 worker、自动退避、日志迁移和恢复前强制预检尚未实现。
 
 ## 命令与退出码
 
@@ -119,6 +137,7 @@ JSON 中包含逐项期望/观测值、跳过原因、计数和总体 `ok`。
 - [设计与取舍](docs/design/0001-durable-runner.md)
 - [重复发布与冲突策略](docs/design/0002-convergent-publication.md)
 - [只读产物完整性诊断](docs/design/0003-read-only-integrity.md)
+- [一致日志备份与安全发布](docs/design/0004-consistent-journal-backup.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [十天路线图](docs/ROADMAP.md)

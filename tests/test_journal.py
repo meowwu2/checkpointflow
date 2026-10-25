@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from checkpointflow.journal import Journal, JournalError
 
@@ -321,6 +322,237 @@ class JournalTest(unittest.TestCase):
                 with closing(sqlite3.connect(path)) as connection:
                     self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], version)
                     self.assertEqual(connection.execute("SELECT name FROM sqlite_master").fetchall(), [])
+
+    def test_read_only_backup_copies_entire_committed_wal_without_source_changes(self):
+        self.journal._db().execute("PRAGMA wal_autocheckpoint = 0")
+        self.journal._db().execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        checkpointed_bytes = self.path.read_bytes()
+        self.journal.initialize_run("other", "other-digest", "{}", ("pending",))
+        self.journal.start_task("run-1", "first")
+        self.journal.succeed_task("run-1", "first", {"data": "已完成"})
+        self.journal.start_task("run-1", "second")
+        self.journal.fail_task("run-1", "second", "retry later")
+        self.journal.finish_run("run-1", "failed")
+        expected = {
+            run_id: (self.journal.read_run_snapshot(run_id), self.journal.events(run_id))
+            for run_id in ("run-1", "other")
+        }
+        schema_query = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
+        expected_schema = [tuple(row) for row in self.journal._db().execute(schema_query)]
+        self.assertGreater(Path(str(self.path) + "-wal").stat().st_size, 0)
+        self.assertEqual(self.path.read_bytes(), checkpointed_bytes)
+        destination = self.path.with_name("staging.sqlite")
+        destination.touch()
+        with Journal(self.path, read_only=True) as reader:
+            self.assertIsNone(reader.backup_to(destination))
+        self.assertEqual(self.path.read_bytes(), checkpointed_bytes)
+        self.assertEqual(self.journal._db().execute("PRAGMA journal_mode").fetchone()[0], "wal")
+        self.assertFalse(Path(str(destination) + "-wal").exists())
+        with Journal(destination, read_only=True) as restored:
+            self.assertEqual(restored._db().execute("PRAGMA journal_mode").fetchone()[0], "delete")
+            self.assertEqual([tuple(row) for row in restored._db().execute(schema_query)], expected_schema)
+            self.assertEqual(restored._db().execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(restored._db().execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            for run_id, (snapshot, events) in expected.items():
+                self.assertEqual(restored.read_run_snapshot(run_id), snapshot)
+                self.assertEqual(restored.events(run_id), events)
+                self.assertEqual(self.journal.read_run_snapshot(run_id), snapshot)
+                self.assertEqual(self.journal.events(run_id), events)
+        self.journal.start_task("run-1", "second")
+        self.journal.succeed_task("run-1", "second", {"later": True})
+        self.journal.finish_run("run-1", "succeeded")
+        with Journal(destination, read_only=True) as restored:
+            self.assertEqual(restored.read_run_snapshot("run-1"), expected["run-1"][0])
+            self.assertEqual(restored.events("run-1"), expected["run-1"][1])
+
+    def test_writable_backup_accepts_a_new_destination_and_does_not_create_parents(self):
+        destination = self.path.with_name("new.sqlite")
+        self.journal.backup_to(destination)
+        with Journal(destination, read_only=True) as restored:
+            self.assertEqual(restored.read_run_snapshot("run-1"), self.journal.read_run_snapshot("run-1"))
+        missing = self.path.parent / "missing" / "nested" / "backup.sqlite"
+        with self.assertRaisesRegex(JournalError, "parent directory"):
+            self.journal.backup_to(missing)
+        self.assertFalse(missing.parent.parent.exists())
+
+    def test_backup_rejects_source_nonempty_files_and_directories_without_clobbering(self):
+        for destination in (self.path, self.path.parent / "." / self.path.name):
+            with self.subTest(destination=destination), self.assertRaisesRegex(JournalError, "source journal"):
+                self.journal.backup_to(destination)
+        protected = self.path.with_name("protected.sqlite")
+        protected.write_bytes(b"existing private data")
+        with self.assertRaisesRegex(JournalError, "must be empty"):
+            self.journal.backup_to(protected)
+        self.assertEqual(protected.read_bytes(), b"existing private data")
+        directory = self.path.parent / "directory"
+        directory.mkdir()
+        with self.assertRaisesRegex(JournalError, "regular file"):
+            self.journal.backup_to(directory)
+        self.assertEqual(list(directory.iterdir()), [])
+
+    def test_backup_rejects_source_hardlink(self):
+        alias = self.path.with_name("hardlink.sqlite")
+        self.journal.close()
+        try:
+            alias.hardlink_to(self.path)
+        except OSError as error:
+            self.skipTest(f"hard links unavailable: {error}")
+        with Journal(self.path, read_only=True) as reader:
+            with self.assertRaisesRegex(JournalError, "source journal"):
+                reader.backup_to(alias)
+        self.assertTrue(alias.samefile(self.path))
+
+    def test_backup_rejects_source_symlink_and_other_destination_symlinks(self):
+        alias = self.path.with_name("symlink.sqlite")
+        try:
+            alias.symlink_to(self.path)
+        except OSError as error:
+            self.skipTest(f"symbolic links unavailable: {error}")
+        with self.assertRaisesRegex(JournalError, "source journal"):
+            self.journal.backup_to(alias)
+        empty = self.path.with_name("empty.sqlite")
+        empty.touch()
+        other_alias = self.path.with_name("empty-symlink.sqlite")
+        other_alias.symlink_to(empty)
+        with self.assertRaisesRegex(JournalError, "regular file"):
+            self.journal.backup_to(other_alias)
+        self.assertEqual(empty.read_bytes(), b"")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO files require POSIX")
+    def test_backup_rejects_nonregular_destination_without_opening_it(self):
+        fifo = self.path.with_name("pipe")
+        os.mkfifo(fifo)
+        with self.assertRaisesRegex(JournalError, "regular file"):
+            self.journal.backup_to(fifo)
+
+    def test_backup_rejects_an_active_source_transaction_before_creating_destination(self):
+        for begin in ("BEGIN", "BEGIN IMMEDIATE"):
+            with self.subTest(begin=begin):
+                destination = self.path.with_name("transaction.sqlite")
+                self.journal._db().execute(begin)
+                try:
+                    with self.assertRaisesRegex(JournalError, "active source transaction"):
+                        self.journal.backup_to(destination)
+                    self.assertFalse(destination.exists())
+                finally:
+                    self.journal._db().rollback()
+
+    def test_backup_failure_wraps_errors_and_closes_the_target(self):
+        source = self.journal._db()
+        for error in (sqlite3.OperationalError("injected SQLite failure"), OSError("injected I/O failure")):
+            with self.subTest(error=error):
+                targets = []
+
+                class FailingBackupSource:
+                    in_transaction = False
+
+                    def execute(self, statement):
+                        return source.execute(statement)
+
+                    def backup(self, target):
+                        targets.append(target)
+                        raise error
+
+                destination = self.path.with_name("failure.sqlite")
+                with patch.object(self.journal, "_db", return_value=FailingBackupSource()):
+                    with self.assertRaisesRegex(JournalError, "Cannot back up journal"):
+                        self.journal.backup_to(destination)
+                self.assertEqual(len(targets), 1)
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    targets[0].execute("SELECT 1")
+                # Windows also proves that no open target handle prevents cleanup.
+                destination.unlink()
+
+    def test_list_runs_returns_stable_metadata_without_mutating_state(self):
+        self.journal.initialize_run("z-run", "z-digest", "{}", ("last",))
+        self.journal.initialize_run("a-run", "a-digest", "{}", ("first",))
+        self.journal.start_task("run-1", "first")
+        self.journal.fail_task("run-1", "first", "failed")
+        self.journal.finish_run("run-1", "failed")
+        expected = [self.journal.get_run(run_id) for run_id in ("a-run", "run-1", "z-run")]
+        expected_events = self.journal.events("run-1")
+        self.assertEqual(self.journal.list_runs(), expected)
+        with Journal(self.path, read_only=True) as reader:
+            self.assertEqual(reader.list_runs(), expected)
+        self.assertEqual(self.journal.events("run-1"), expected_events)
+        empty = self.path.with_name("empty-journal.sqlite")
+        with Journal(empty) as journal:
+            self.assertEqual(journal.list_runs(), [])
+
+    def test_schema_validation_accepts_real_v1_and_extra_objects_without_source_changes(self):
+        self.journal._db().execute("CREATE TABLE unrelated (note TEXT)")
+        self.journal._db().execute("CREATE INDEX extra_run_status ON runs(status)")
+        expected_events = self.journal.events("run-1")
+        expected_snapshot = self.journal.read_run_snapshot("run-1")
+        self.assertIsNone(self.journal.validate_schema())
+        self.journal.close()
+        before = self.path.read_bytes()
+        with Journal(self.path, read_only=True) as reader:
+            self.assertIsNone(reader.validate_schema())
+            self.assertEqual(reader.events("run-1"), expected_events)
+            self.assertEqual(reader.read_run_snapshot("run-1"), expected_snapshot)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_schema_validation_rejects_partial_empty_runs_and_missing_column_rows(self):
+        schemas = (
+            ("empty-runs", """CREATE TABLE runs (
+                id TEXT PRIMARY KEY, workflow_digest TEXT NOT NULL,
+                workflow_json TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('running', 'succeeded', 'failed')))
+            """, None),
+            ("missing-digest", """CREATE TABLE runs (
+                id TEXT PRIMARY KEY, workflow_json TEXT NOT NULL, status TEXT NOT NULL)
+            """, "INSERT INTO runs VALUES ('broken', '{}', 'running')"),
+        )
+        for name, schema, row in schemas:
+            with self.subTest(schema=name):
+                path = self.path.with_name(f"{name}.sqlite")
+                with closing(sqlite3.connect(path)) as connection:
+                    connection.execute(schema)
+                    if row:
+                        connection.execute(row)
+                    connection.execute("PRAGMA user_version = 1")
+                    connection.commit()
+                before = path.read_bytes()
+                with Journal(path, read_only=True) as reader:
+                    with self.assertRaisesRegex(JournalError, "schema mismatch"):
+                        reader.validate_schema()
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_schema_validation_requires_keys_constraints_and_event_index(self):
+        tasks_sql = self.journal._db().execute(
+            "SELECT sql FROM sqlite_master WHERE name = 'tasks'"
+        ).fetchone()[0]
+        changes = {
+            "foreign-key": tasks_sql.replace(" REFERENCES runs(id)", ""),
+            "primary-key": tasks_sql.replace("PRIMARY KEY (run_id, task_id)", "CHECK (attempts >= 0)"),
+            "unique-position": tasks_sql.replace("UNIQUE (run_id, position)", "CHECK (position >= 0)"),
+        }
+        for name, changed_sql in changes.items():
+            with self.subTest(constraint=name):
+                self.assertNotEqual(tasks_sql, changed_sql)
+                path = self.path.with_name(f"missing-{name}.sqlite")
+                self.journal.backup_to(path)
+                with closing(sqlite3.connect(path)) as connection:
+                    connection.execute("DROP TABLE tasks")
+                    connection.execute(changed_sql)
+                with Journal(path, read_only=True) as reader:
+                    with self.assertRaisesRegex(JournalError, "schema mismatch"):
+                        reader.validate_schema()
+        path = self.path.with_name("missing-index.sqlite")
+        self.journal.backup_to(path)
+        with closing(sqlite3.connect(path)) as connection:
+            connection.execute("DROP INDEX events_run_seq")
+        with Journal(path, read_only=True) as reader:
+            with self.assertRaisesRegex(JournalError, "required index 'events_run_seq'"):
+                reader.validate_schema()
+
+    def test_backup_normalizes_path_resolution_runtime_errors(self):
+        destination = self.path.with_name("loop.sqlite")
+        with patch("checkpointflow.journal.Path.resolve", side_effect=RuntimeError("Symlink loop")):
+            with self.assertRaisesRegex(JournalError, "Symlink loop"):
+                self.journal.backup_to(destination)
+        self.assertFalse(destination.exists())
 
 
 if __name__ == "__main__":

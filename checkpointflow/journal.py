@@ -7,11 +7,12 @@ the same task twice or commit task state without its corresponding event.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
+import stat
 from typing import Iterator
 
 
@@ -67,6 +68,28 @@ def _decode_json(value: str) -> object:
 
 def _reject_json_constant(value: str) -> None:
     raise ValueError(f"Non-finite JSON number: {value}")
+
+
+def _table_metadata(connection: sqlite3.Connection, name: str) -> tuple:
+    """Read structural signatures without depending on constraint/index order."""
+    table = connection.execute(
+        "SELECT type FROM main.sqlite_master WHERE name = ?", (name,)
+    ).fetchone()
+    columns = tuple(tuple(row) for row in connection.execute(f"PRAGMA main.table_info('{name}')"))
+    foreign_keys: dict[int, list[tuple]] = {}
+    for row in connection.execute(f"PRAGMA main.foreign_key_list('{name}')"):
+        foreign_keys.setdefault(row[0], []).append(tuple(row)[1:])
+    constraints = tuple(sorted(tuple(sorted(rows)) for rows in foreign_keys.values()))
+    indexes = {}
+    for row in connection.execute(f"PRAGMA main.index_list('{name}')"):
+        index_name = row[1]
+        # Index names come from the database; parameterized pragma functions
+        # avoid interpolating user-controlled SQL identifiers.
+        fields = tuple(tuple(field)[1:] for field in connection.execute(
+            "SELECT * FROM pragma_index_info(?) ORDER BY seqno", (index_name,)
+        ))
+        indexes[index_name] = (row[2], row[3], row[4], fields)
+    return table[0] if table is not None else None, columns, constraints, indexes
 
 
 class Journal:
@@ -224,6 +247,49 @@ class Journal:
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read run {run_id!r}: {exc}") from exc
 
+    def list_runs(self) -> list[dict]:
+        """Return stored run metadata in stable identifier order."""
+        try:
+            return [
+                {"id": row["id"], "digest": row["workflow_digest"],
+                 "workflow_json": row["workflow_json"], "status": row["status"]}
+                for row in self._db().execute("SELECT * FROM runs ORDER BY id")
+            ]
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot list journal runs: {exc}") from exc
+
+    def validate_schema(self) -> None:
+        """Reject incomplete or incompatible version-1 journal structures.
+
+        Required tables, columns, keys and indexes are compared with an
+        in-memory instance of the supported schema. Extra unrelated objects
+        are allowed; the source is never initialized or migrated here.
+        """
+        connection = self._db()
+        try:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version != _SCHEMA_VERSION:
+                raise JournalError(f"Unsupported journal schema version {version}; expected {_SCHEMA_VERSION}")
+            with closing(sqlite3.connect(":memory:")) as reference:
+                for statement in _SCHEMA:
+                    reference.execute(statement)
+                for name in ("runs", "tasks", "events"):
+                    expected = _table_metadata(reference, name)
+                    actual = _table_metadata(connection, name)
+                    if actual[:3] != expected[:3]:
+                        raise JournalError(f"Journal schema mismatch for table {name!r}")
+                    actual_indexes = actual[3]
+                    for index_name, signature in expected[3].items():
+                        present = (
+                            signature in actual_indexes.values()
+                            if index_name.startswith("sqlite_autoindex_")
+                            else actual_indexes.get(index_name) == signature
+                        )
+                        if not present:
+                            raise JournalError(f"Journal schema mismatch for required index {index_name!r}")
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot validate journal schema: {exc}") from exc
+
     def task_states(self, run_id: str) -> dict:
         """Return task checkpoints in workflow order, with decoded results."""
         try:
@@ -263,6 +329,51 @@ class Journal:
                 raise
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read run snapshot for {run_id!r}: {exc}") from exc
+
+    def backup_to(self, destination: Path | str) -> None:
+        """Copy the entire committed database using SQLite's Online Backup API.
+
+        The source may be read-only and may have committed data in its WAL.
+        The destination must be a new path or an empty regular staging file
+        in an existing directory. The caller owns atomic publication and
+        cleanup of a destination left behind by a failed backup.
+        """
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot back up journal during an active source transaction")
+        try:
+            destination_path = Path(destination)
+            resolved_destination = destination_path.resolve()
+            # SQLite records the opened path absolutely, even when Journal was
+            # constructed with a relative path before the working directory changed.
+            source_filename = connection.execute("PRAGMA database_list").fetchone()[2]
+            source_path = Path(source_filename).resolve()
+            if resolved_destination == source_path:
+                raise JournalError("Backup destination must differ from the source journal")
+            try:
+                destination_stat = destination_path.lstat()
+            except FileNotFoundError:
+                destination_stat = None
+            if destination_stat is not None:
+                if destination_path.samefile(source_path):
+                    raise JournalError("Backup destination must differ from the source journal")
+                if not stat.S_ISREG(destination_stat.st_mode):
+                    raise JournalError("Backup destination must be a regular file, not a symlink or directory")
+                if destination_stat.st_size:
+                    raise JournalError("Backup destination must be empty")
+            if not resolved_destination.parent.is_dir():
+                raise JournalError("Backup destination parent directory must already exist")
+            with closing(sqlite3.connect(str(resolved_destination), isolation_level=None, timeout=5)) as target:
+                connection.backup(target)
+                # Publishable backups must carry all committed pages in their
+                # main file. This changes only the destination's journal mode.
+                mode = target.execute("PRAGMA journal_mode = DELETE").fetchone()[0]
+                if mode != "delete":
+                    raise JournalError("Cannot make backup destination a standalone database")
+        except JournalError:
+            raise
+        except (OSError, sqlite3.Error, RuntimeError) as exc:
+            raise JournalError(f"Cannot back up journal to {destination}: {exc}") from exc
 
     def start_task(self, run_id: str, task_id: str) -> int:
         """Move a pending or failed task to running and increment attempts."""

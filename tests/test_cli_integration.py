@@ -234,6 +234,17 @@ class CliIntegrationTest(unittest.TestCase):
         report = self.assert_result(checked, 0)
         self.assertTrue(report["ok"])
         self.assertEqual(report["summary"]["checked"], 2)
+        destination = self.root / "archive-backup.sqlite"
+        backed_up = subprocess.run(
+            [*command, "backup", "--db", str(self.database), "--output", str(destination)],
+            cwd=self.root, capture_output=True, text=True, encoding="utf-8", timeout=20,
+        )
+        self.assertTrue(self.assert_result(backed_up, 0)["bytes"])
+        checked_copy = subprocess.run(
+            [*command, "check", "archive", "--db", str(destination)], cwd=self.root,
+            capture_output=True, text=True, encoding="utf-8", timeout=20,
+        )
+        self.assertTrue(self.assert_result(checked_copy, 0)["ok"])
 
 
 if __name__ == "__main__":

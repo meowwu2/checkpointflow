@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from . import __version__
+from .backup import backup_journal
 from .integrity import check_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
@@ -25,6 +26,9 @@ def main(argv: list[str] | None = None) -> int:
     running.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
     running.add_argument("--run-id")
     running.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    backup = commands.add_parser("backup", help="create a consistent standalone copy of the whole journal")
+    backup.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    backup.add_argument("--output", type=Path, required=True)
     for name, help_text in (
         ("resume", "continue a stored run after failure or interruption"),
         ("inspect", "show persisted task states"),
@@ -49,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             result = resume_run(args.db, args.run_id)
         elif args.command == "check":
             result = check_run(args.db, args.run_id)
+        elif args.command == "backup":
+            result = backup_journal(args.db, args.output)
         else:
             if not args.db.is_file():
                 raise WorkflowError(f"journal does not exist: {args.db}")
