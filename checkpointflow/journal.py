@@ -423,6 +423,83 @@ class Journal:
             )
             self._event(connection, run_id, "task_failed", task_id, {"error": error})
 
+    def schedule_retry(
+        self, run_id: str, task_id: str, *, max_attempts: int,
+        delay_seconds: float, error_type: str,
+    ) -> None:
+        """Record a retry decision without claiming or starting an attempt."""
+        with self._transaction() as connection:
+            if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
+                raise JournalError("Retry max_attempts must be an integer from 1 to 100")
+            if type(delay_seconds) not in (int, float) or not 0 <= delay_seconds <= 60:
+                raise JournalError("Retry delay_seconds must be a finite number from 0 to 60")
+            if not isinstance(error_type, str) or not error_type.strip():
+                raise JournalError("Retry error_type must be a nonempty string")
+            run = self._run(connection, run_id)
+            if run["status"] == "succeeded":
+                raise JournalError(f"Run has already succeeded: {run_id}")
+            row = self._task(connection, run_id, task_id)
+            if row["status"] != "failed":
+                raise JournalError(f"Cannot schedule retry for task {task_id!r} with status {row['status']!r}")
+            if row["attempts"] >= max_attempts:
+                raise JournalError(f"Task {task_id!r} has reached its retry attempt limit")
+            self._event(connection, run_id, "task_retry_scheduled", task_id, {
+                "attempt": row["attempts"], "next_attempt": row["attempts"] + 1,
+                "max_attempts": max_attempts, "delay_seconds": delay_seconds,
+                "error_type": error_type,
+            })
+
+    def exhaust_task(self, run_id: str, task_id: str, *, max_attempts: int) -> None:
+        """Record an exhausted lifetime attempt budget, once per attempt/cap."""
+        with self._transaction() as connection:
+            if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
+                raise JournalError("Retry max_attempts must be an integer from 1 to 100")
+            run = self._run(connection, run_id)
+            if run["status"] == "succeeded":
+                raise JournalError(f"Run has already succeeded: {run_id}")
+            row = self._task(connection, run_id, task_id)
+            if row["status"] not in ("pending", "failed"):
+                raise JournalError(f"Cannot exhaust task {task_id!r} with status {row['status']!r}")
+            if row["attempts"] < max_attempts:
+                raise JournalError(f"Task {task_id!r} has not reached its retry attempt limit")
+            previous = connection.execute(
+                "SELECT payload_json FROM events WHERE run_id = ? AND task_id = ? "
+                "AND kind = 'task_retry_exhausted' ORDER BY seq DESC LIMIT 1",
+                (run_id, task_id),
+            ).fetchone()
+            previous_payload = _decode_json(previous[0]) if previous is not None else None
+            if previous_payload is not None and not isinstance(previous_payload, dict):
+                raise JournalError("Invalid retry exhaustion event payload")
+            same_attempt = previous_payload is not None and previous_payload.get("attempt") == row["attempts"]
+            if same_attempt and previous_payload.get("max_attempts") == max_attempts:
+                return
+            last_error = row["error"]
+            if same_attempt:
+                # A changed cap must not nest the previous exhaustion summary.
+                # Read the actual failure from this attempt's committed history.
+                failure = connection.execute(
+                    "SELECT payload_json FROM events WHERE run_id = ? AND task_id = ? "
+                    "AND kind = 'task_failed' AND seq > (SELECT COALESCE(MAX(seq), 0) FROM events "
+                    "WHERE run_id = ? AND task_id = ? AND kind = 'task_started') "
+                    "ORDER BY seq DESC LIMIT 1",
+                    (run_id, task_id, run_id, task_id),
+                ).fetchone()
+                failure_payload = _decode_json(failure[0]) if failure is not None else {}
+                if not isinstance(failure_payload, dict):
+                    raise JournalError("Invalid task failure event payload")
+                last_error = failure_payload.get("error")
+                if last_error is not None and not isinstance(last_error, str):
+                    raise JournalError("Invalid task failure error in journal")
+            error = f"retry limit exhausted after {row['attempts']} started attempts"
+            if last_error:
+                error += f"; last error: {last_error}"
+            connection.execute(
+                "UPDATE tasks SET status = 'failed', result_json = NULL, error = ? "
+                "WHERE run_id = ? AND task_id = ?", (error, run_id, task_id),
+            )
+            self._event(connection, run_id, "task_retry_exhausted", task_id,
+                        {"attempt": row["attempts"], "max_attempts": max_attempts})
+
     def finish_run(self, run_id: str, status: str) -> None:
         """Finish a run; success requires every task to have succeeded."""
         if status not in ("succeeded", "failed"):
@@ -465,7 +542,8 @@ class Journal:
                 self._event(
                     connection, run_id, "task_interrupted", row["task_id"], {"attempt": row["attempts"]}
                 )
-            connection.execute("UPDATE runs SET status = 'running' WHERE id = ?", (run_id,))
+            if rows:
+                connection.execute("UPDATE runs SET status = 'running' WHERE id = ?", (run_id,))
             return len(rows)
 
     def events(self, run_id: str) -> list[dict]:

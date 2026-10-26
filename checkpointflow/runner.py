@@ -4,12 +4,14 @@ from pathlib import Path
 from uuid import uuid4
 import json
 import re
+import time
 
 from .journal import Journal
 from .locking import run_lock
 from .model import Workflow, WorkflowError, canonical_json, workflow_digest
 from .operations import execute_operation, validate_operation
 from .planner import plan
+from .retry import is_retryable
 from .snapshot import load_run_definition
 
 
@@ -37,22 +39,45 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
     if set(journal.task_states(run_id)) != {task.id for task in ordered}:
         raise WorkflowError("stored task checkpoints do not match the workflow")
     journal.recover_interrupted(run_id)
-    root.mkdir(parents=True, exist_ok=True)
+    if not ordered and journal.get_run(run_id)["status"] != "succeeded":
+        root.mkdir(parents=True, exist_ok=True)
     for task in ordered:
         states = journal.task_states(run_id)
         if states[task.id]["status"] == "succeeded":
             continue
         if not all(states[dependency]["status"] == "succeeded" for dependency in task.needs):
             raise WorkflowError(f"task {task.id!r}: dependencies are not complete")
-        attempt = journal.start_task(run_id, task.id)
-        try:
-            inputs = {dependency: states[dependency]["result"] for dependency in task.needs}
-            result = execute_operation(task, root, attempt, inputs)
-        except Exception as exc:
-            journal.fail_task(run_id, task.id, f"{type(exc).__name__}: {exc}")
-            journal.finish_run(run_id, "failed")
-            return inspect_run(journal, run_id)
-        journal.succeed_task(run_id, task.id, result)
+        inputs = {dependency: states[dependency]["result"] for dependency in task.needs}
+        while True:
+            state = journal.task_states(run_id)[task.id]
+            policy = task.retry
+            if policy is not None and state["attempts"] >= policy.max_attempts:
+                journal.exhaust_task(run_id, task.id, max_attempts=policy.max_attempts)
+                journal.finish_run(run_id, "failed")
+                return inspect_run(journal, run_id)
+            root.mkdir(parents=True, exist_ok=True)
+            attempt = journal.start_task(run_id, task.id)
+            try:
+                result = execute_operation(task, root, attempt, inputs)
+            except Exception as exc:
+                journal.fail_task(run_id, task.id, f"{type(exc).__name__}: {exc}")
+                if policy is not None:
+                    if attempt >= policy.max_attempts:
+                        journal.exhaust_task(run_id, task.id, max_attempts=policy.max_attempts)
+                    elif is_retryable(exc):
+                        journal.schedule_retry(
+                            run_id, task.id, max_attempts=policy.max_attempts,
+                            delay_seconds=policy.delay_seconds, error_type=type(exc).__name__,
+                        )
+                        # The failure and retry decision are durable before we
+                        # wait. No SQL transaction is held; the run lock remains
+                        # owned. A process exit here leaves a failed checkpoint.
+                        time.sleep(policy.delay_seconds)
+                        continue
+                journal.finish_run(run_id, "failed")
+                return inspect_run(journal, run_id)
+            journal.succeed_task(run_id, task.id, result)
+            break
     if journal.get_run(run_id)["status"] != "succeeded":
         journal.finish_run(run_id, "succeeded")
     return inspect_run(journal, run_id)

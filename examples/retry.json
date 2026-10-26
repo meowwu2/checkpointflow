@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "automatic-retry-report",
+  "tasks": [
+    {
+      "id": "prepare",
+      "op": "write_json",
+      "params": {"path": "source.json", "data": {"value": 42}}
+    },
+    {
+      "id": "gate",
+      "op": "fail_once",
+      "needs": ["prepare"],
+      "retry": {"max_attempts": 3, "delay_seconds": 0.1}
+    },
+    {
+      "id": "report",
+      "op": "collect",
+      "needs": ["prepare", "gate"],
+      "params": {"path": "report.json"}
+    }
+  ]
+}

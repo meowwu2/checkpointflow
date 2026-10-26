@@ -16,11 +16,20 @@ class WorkflowError(ValueError):
 
 
 @dataclass(frozen=True)
+class RetryPolicy:
+    """An opt-in lifetime attempt cap and fixed delay between retry attempts."""
+
+    max_attempts: int = 1
+    delay_seconds: float = 0.0
+
+
+@dataclass(frozen=True)
 class Task:
     id: str
     op: str
     needs: tuple[str, ...] = ()
     params: dict[str, Any] = field(default_factory=dict)
+    retry: RetryPolicy | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +90,24 @@ def _json_value(value: object, location: str, ancestors: set[int]) -> Any:
         ancestors.remove(identity)
 
 
+def _parse_retry(value: object, location: str) -> RetryPolicy:
+    if not isinstance(value, dict):
+        raise WorkflowError(f"{location}: expected a retry policy object")
+    _check_keys(value, {"max_attempts", "delay_seconds"}, location)
+    max_attempts = value.get("max_attempts")
+    if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
+        raise WorkflowError(f"{location}.max_attempts: expected an integer from 1 to 100")
+    delay = value.get("delay_seconds", 0.0)
+    if (
+        type(delay) not in (int, float)
+        or not 0 <= delay <= 60
+        or not math.isfinite(delay)
+    ):
+        raise WorkflowError(f"{location}.delay_seconds: expected a finite number from 0 to 60")
+    # Zero has one representation, including integer and negative floating zero.
+    return RetryPolicy(max_attempts, float(delay) if delay else 0.0)
+
+
 def parse_workflow(data: object) -> Workflow:
     """Parse the version 1 JSON schema and validate all task references.
 
@@ -106,7 +133,7 @@ def parse_workflow(data: object) -> Workflow:
         location = f"workflow.tasks[{index}]"
         if not isinstance(raw_task, dict):
             raise WorkflowError(f"{location}: expected a task object")
-        _check_keys(raw_task, {"id", "op", "needs", "params"}, location)
+        _check_keys(raw_task, {"id", "op", "needs", "params", "retry"}, location)
         task_id = _identifier(raw_task.get("id"), f"{location}.id")
         if task_id in task_ids:
             raise WorkflowError(f"{location}.id: duplicate task ID {task_id!r}")
@@ -136,7 +163,11 @@ def parse_workflow(data: object) -> Workflow:
             copied_params = _json_value(params, f"task {task_id!r}.params", set())
         except RecursionError as error:
             raise WorkflowError(f"task {task_id!r}.params: JSON data is too deeply nested") from error
-        tasks.append(Task(task_id, op, tuple(needs), copied_params))
+        retry = (
+            _parse_retry(raw_task["retry"], f"task {task_id!r}.retry")
+            if "retry" in raw_task else None
+        )
+        tasks.append(Task(task_id, op, tuple(needs), copied_params, retry))
 
     for task in tasks:
         missing = sorted(set(task.needs) - task_ids)
@@ -191,7 +222,15 @@ def _workflow_data(workflow: Workflow) -> dict[str, Any]:
             raise WorkflowError(f"workflow.tasks[{index}]: expected a Task instance")
         if not isinstance(task.needs, tuple):
             raise WorkflowError(f"task {task.id!r}.needs: expected a tuple of task IDs")
-        tasks.append({"id": task.id, "op": task.op, "needs": list(task.needs), "params": task.params})
+        task_data = {"id": task.id, "op": task.op, "needs": list(task.needs), "params": task.params}
+        if task.retry is not None:
+            if not isinstance(task.retry, RetryPolicy):
+                raise WorkflowError(f"task {task.id!r}.retry: expected a RetryPolicy instance")
+            task_data["retry"] = {
+                "max_attempts": task.retry.max_attempts,
+                "delay_seconds": task.retry.delay_seconds,
+            }
+        tasks.append(task_data)
     return {"version": workflow.version, "name": workflow.name, "tasks": tasks}
 
 

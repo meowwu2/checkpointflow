@@ -9,6 +9,7 @@ import stat
 import tempfile
 
 from .model import Task, WorkflowError
+from .retry import RetryableOperationError
 
 
 def safe_path(root: Path, value: object) -> Path:
@@ -127,5 +128,5 @@ def execute_operation(task: Task, root: Path, attempt: int, inputs: dict) -> dic
         return {"path": source.relative_to(root).as_posix(), "bytes": size,
                 "sha256": digest.hexdigest()}
     if attempt == 1:
-        raise RuntimeError("intentional first-attempt failure; resume this run to retry")
+        raise RetryableOperationError("intentional first-attempt failure; resume this run to retry")
     return {"attempt": attempt, "recovered": True}

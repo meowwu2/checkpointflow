@@ -45,6 +45,28 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 
 所有命令也可通过 `python dist/checkpointflow.pyz ...` 执行。
 
+## 有界自动重试
+
+任务可以增加 `"retry": {"max_attempts": 3, "delay_seconds": 0.1}`，
+在暂时错误后自动等待并重试。例如：
+
+```sh
+python -m checkpointflow run examples/retry.json --db .local/retry/journal.sqlite --workdir .local/retry/work --run-id retry-demo
+python -m checkpointflow events retry-demo --db .local/retry/journal.sqlite
+```
+
+该示例在一次 `run` 中完成，`gate` 尝试两次，成功的 `prepare` 只执行一次。
+`max_attempts` 是整个运行中该任务已开始的总次数（1—100），包含首次、中断及恢复尝试；
+不会因为再次 `resume` 而刷新。`delay_seconds` 是固定等待秒数（0—60，默认 0）。
+达到上限时运行失败，重复恢复不再执行该任务；成功任务仍然保留。
+
+只有显式暂时错误和 OS 的 `EAGAIN` / `EBUSY` / `EINTR` / `ETIMEDOUT` 自动重试。
+缺失文件、权限、磁盘满、路径校验、内容冲突及一般程序异常立即失败。
+未耗尽时可在解决问题后手动恢复；未配置 `retry` 时保持原有的失败后手动恢复行为。
+等待期间先提交失败和重试决策，再释放 SQL 事务，但保留运行锁。
+等待不保存跨进程截止时间，等待中退出后显式恢复可立即使用剩余预算。
+重试仍可能重复副作用，不代表 exactly-once。
+
 ## 检查已发布的文件
 
 ```sh
@@ -115,12 +137,12 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 
 - SQLite 的每次状态转换与对应事件在同一事务内提交，启用 WAL 与 `synchronous=FULL`。
 - 操作系统锁保护同一运行的执行区间；进程退出后自动释放。残留 `.lock` 文件不代表仍持锁。
-- 失败即停止，恢复保留成功步骤，重试失败或中断步骤；成功步骤的外部文件目前不会自动重新校验。
+- 缺省失败即停止；显式配置 `retry` 可按分类和总次数上限自动重试。恢复保留成功步骤，重试预算允许的失败或中断步骤；成功步骤的外部文件目前不会自动重新校验。
 - 文件写入与 SQLite 提交之间存在中断窗口，因此采用 **至少执行一次** 的尝试语义。未记录成功的操作可能再次执行。
 - 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
 
 当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
-网络文件系统、分布式调度、并行 worker、自动退避、日志迁移和恢复前强制预检尚未实现。
+网络文件系统、分布式调度、并行 worker、指数退避/跨进程等待截止时间、日志迁移和恢复前强制预检尚未实现。
 
 ## 命令与退出码
 
@@ -138,6 +160,7 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 - [重复发布与冲突策略](docs/design/0002-convergent-publication.md)
 - [只读产物完整性诊断](docs/design/0003-read-only-integrity.md)
 - [一致日志备份与安全发布](docs/design/0004-consistent-journal-backup.md)
+- [有界任务重试与恢复预算](docs/design/0005-bounded-task-retries.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [十天路线图](docs/ROADMAP.md)
