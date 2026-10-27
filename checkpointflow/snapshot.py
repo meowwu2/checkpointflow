@@ -6,7 +6,13 @@ import json
 from .model import Workflow, WorkflowError, parse_workflow, workflow_digest
 
 
-def load_run_definition(run: dict) -> tuple[Workflow, Path]:
+def load_run_definition(run: dict, *, resolve_workdir: bool = True) -> tuple[Workflow, Path]:
+    """Validate pinned identity, optionally avoiding workdir filesystem access.
+
+    Execution and artifact checks resolve the recorded directory by default.
+    A log-only consumer can retain the lexical path without resolving links
+    or requiring the directory to remain accessible.
+    """
     try:
         snapshot = json.loads(run["workflow_json"])
     except (ValueError, TypeError, RecursionError) as exc:
@@ -22,6 +28,8 @@ def load_run_definition(run: dict) -> tuple[Workflow, Path]:
     root = Path(directory)
     if not root.is_absolute():
         raise WorkflowError("stored work directory must be absolute")
+    if not resolve_workdir:
+        return workflow, root
     try:
         return workflow, root.resolve()
     except (OSError, RuntimeError) as exc:

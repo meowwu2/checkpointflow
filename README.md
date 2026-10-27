@@ -5,7 +5,7 @@
 保留已经记录成功的步骤，并用事件日志解释每次尝试。
 
 适用于本地报告生成、数据处理和可复现的文件流水线。当前版本串行执行，
-提供确定性 DAG 规划、事务化状态与事件、跨平台运行锁和恢复 CLI。
+提供确定性 DAG 规划、事务化状态与事件、跨平台运行锁、恢复和一致运行导出 CLI。
 
 ## 离线运行
 
@@ -102,6 +102,22 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 检查原工作目录与备份，再显式使用 `resume ... --db BACKUP`；不要让源日志与备份同时在同一目录执行。
 程序不会自动覆盖源日志、修复文件或重新执行成功步骤。
 
+## 导出单个运行记录
+
+```sh
+python -m checkpointflow export demo --db .local/demo/journal.sqlite
+```
+
+`export` 在同一个只读 SQLite 快照中输出固定工作流、运行状态、全部步骤检查点和已提交事件，
+适合审查失败原因、重试预算和备份记录；活动执行器可以继续提交，不需要取得运行锁。
+输出格式标识为 `checkpointflow.run-export`，`format_version` 为 1，事件保持原始全局序号及其间隙。
+未变化的日志重复导出内容稳定，不增加导出时间、环境、主机、数据库路径或其他运行。
+
+失败、重试耗尽或正在执行的运行也可成功导出，命令退出 0；日志或固定身份不合法时退出 2。
+原始定义文件、工作目录和产物可以已不存在，程序不读取它们、不重建目录、不恢复任务。
+导出保留日志原有的参数、结果、错误和绝对工作目录，不是自动脱敏的发布材料。
+这是标准输出命令，保存文件可由调用方选择重定向；当前不支持导入、迁移或从 JSON 恢复。
+
 ## 定义工作流
 
 ```json
@@ -161,6 +177,7 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 - [只读产物完整性诊断](docs/design/0003-read-only-integrity.md)
 - [一致日志备份与安全发布](docs/design/0004-consistent-journal-backup.md)
 - [有界任务重试与恢复预算](docs/design/0005-bounded-task-retries.md)
+- [一致运行记录导出](docs/design/0006-consistent-run-export.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [十天路线图](docs/ROADMAP.md)

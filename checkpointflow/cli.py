@@ -7,6 +7,7 @@ import sys
 
 from . import __version__
 from .backup import backup_journal
+from .exporting import export_run
 from .integrity import check_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         ("inspect", "show persisted task states"),
         ("events", "show the execution journal in sequence order"),
         ("check", "verify recorded output artifacts without changing the run"),
+        ("export", "export one consistent run definition, checkpoints and history as JSON"),
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("run_id")
@@ -55,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
             result = check_run(args.db, args.run_id)
         elif args.command == "backup":
             result = backup_journal(args.db, args.output)
+        elif args.command == "export":
+            result = export_run(args.db, args.run_id)
         else:
             if not args.db.is_file():
                 raise WorkflowError(f"journal does not exist: {args.db}")
@@ -65,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check":
             return 0 if result["ok"] else 1
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
-    except (WorkflowError, JournalError, RunLockedError, OSError, ValueError) as exc:
+    except (WorkflowError, JournalError, RunLockedError, OSError, ValueError, TypeError, RecursionError) as exc:
         print(json.dumps({"error": str(exc), "type": type(exc).__name__}, ensure_ascii=True),
               file=sys.stderr)
         return 2

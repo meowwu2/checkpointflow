@@ -330,6 +330,28 @@ class Journal:
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read run snapshot for {run_id!r}: {exc}") from exc
 
+    def read_run_record(self, run_id: str) -> tuple[dict, dict, list[dict]]:
+        """Read run metadata, task checkpoints and events at one committed revision.
+
+        A deferred transaction observes committed WAL pages without reserving
+        a writer or recovering interrupted tasks. A caller-owned transaction
+        is rejected and left intact.
+        """
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read run record during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                record = self.get_run(run_id), self.task_states(run_id), self.events(run_id)
+                connection.commit()
+                return record
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read run record for {run_id!r}: {exc}") from exc
+
     def backup_to(self, destination: Path | str) -> None:
         """Copy the entire committed database using SQLite's Online Backup API.
 
