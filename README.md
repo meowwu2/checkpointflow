@@ -64,7 +64,8 @@ python -m checkpointflow events retry-demo --db .local/retry/journal.sqlite
 缺失文件、权限、磁盘满、路径校验、内容冲突及一般程序异常立即失败。
 未耗尽时可在解决问题后手动恢复；未配置 `retry` 时保持原有的失败后手动恢复行为。
 等待期间先提交失败和重试决策，再释放 SQL 事务，但保留运行锁。
-等待不保存跨进程截止时间，等待中退出后显式恢复可立即使用剩余预算。
+已提交的重试等待保存最早执行时间；等待中退出后恢复只等待剩余时间，不刷新次数预算。
+采用 Unix UTC 时间，大幅时钟回拨或非法截止时间会报错，不提前执行或无限等待。
 重试仍可能重复副作用，不代表 exactly-once。
 
 ## 检查已发布的文件
@@ -101,6 +102,12 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 备份不复制产物，也不改写保存的绝对工作目录。需要续跑时，先停止原执行器，
 检查原工作目录与备份，再显式使用 `resume ... --db BACKUP`；不要让源日志与备份同时在同一目录执行。
 程序不会自动覆盖源日志、修复文件或重新执行成功步骤。
+
+当前日志 schema 为 v2，用于保存重试最早时间。`run` / `resume` 可写打开旧 v1 时会事务升级，
+保留定义、检查点、尝试和事件，旧记录没有最早时间，不补造历史等待。
+`inspect`、`events`、`check`、`export` 和 `backup` 可直接读取 v1 而不升级；备份保持源版本。
+需要保留旧版程序可用的副本时，可先用 `backup` 备份，再执行恢复。
+迁移事务失败会回滚结构、数据和版本；迁移提交后的连接配置错误应单独排查。
 
 ## 导出单个运行记录
 
@@ -158,7 +165,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
 
 当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
-网络文件系统、分布式调度、并行 worker、指数退避/跨进程等待截止时间、日志迁移和恢复前强制预检尚未实现。
+网络文件系统、分布式调度、并行 worker、指数退避、持久化取消、任意版本迁移和恢复前强制预检尚未实现。
 
 ## 命令与退出码
 
@@ -178,6 +185,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - [一致日志备份与安全发布](docs/design/0004-consistent-journal-backup.md)
 - [有界任务重试与恢复预算](docs/design/0005-bounded-task-retries.md)
 - [一致运行记录导出](docs/design/0006-consistent-run-export.md)
+- [持久化重试等待与日志升级](docs/design/0007-durable-retry-deadlines.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [十天路线图](docs/ROADMAP.md)

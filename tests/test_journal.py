@@ -176,7 +176,7 @@ class JournalTest(unittest.TestCase):
 
     def test_schema_version_wal_foreign_keys_and_closed_context(self):
         with closing(sqlite3.connect(self.path)) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
             self.assertEqual(connection.execute("PRAGMA journal_mode").fetchone()[0], "wal")
         with Journal(self.path) as another:
             self.assertEqual(another._db().execute("PRAGMA foreign_keys").fetchone()[0], 1)
@@ -184,7 +184,7 @@ class JournalTest(unittest.TestCase):
             another.get_run("run-1")
         future_path = self.path.with_name("future.sqlite3")
         with closing(sqlite3.connect(future_path)) as connection:
-            connection.execute("PRAGMA user_version = 2")
+            connection.execute("PRAGMA user_version = 3")
         with self.assertRaisesRegex(JournalError, "newer"):
             Journal(future_path)
 
@@ -310,7 +310,7 @@ class JournalTest(unittest.TestCase):
             self.assertEqual(later_states["one"]["status"], "succeeded")
 
     def test_read_only_rejects_uninitialized_and_newer_versions_without_upgrade(self):
-        for version in (0, 2):
+        for version in (0, 3):
             with self.subTest(version=version):
                 path = self.path.with_name(f"version-{version}.sqlite")
                 with closing(sqlite3.connect(path)) as connection:
@@ -351,7 +351,7 @@ class JournalTest(unittest.TestCase):
         with Journal(destination, read_only=True) as restored:
             self.assertEqual(restored._db().execute("PRAGMA journal_mode").fetchone()[0], "delete")
             self.assertEqual([tuple(row) for row in restored._db().execute(schema_query)], expected_schema)
-            self.assertEqual(restored._db().execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(restored._db().execute("PRAGMA user_version").fetchone()[0], 2)
             self.assertEqual(restored._db().execute("PRAGMA integrity_check").fetchone()[0], "ok")
             for run_id, (snapshot, events) in expected.items():
                 self.assertEqual(restored.read_run_snapshot(run_id), snapshot)

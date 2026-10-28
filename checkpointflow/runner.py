@@ -3,12 +3,13 @@
 from pathlib import Path
 from uuid import uuid4
 import json
+import math
 import re
 import time
 
 from .journal import Journal
 from .locking import run_lock
-from .model import Workflow, WorkflowError, canonical_json, workflow_digest
+from .model import Task, Workflow, WorkflowError, canonical_json, workflow_digest
 from .operations import execute_operation, validate_operation
 from .planner import plan
 from .retry import is_retryable
@@ -33,6 +34,40 @@ def _validate_locations(database: Path, root: Path) -> None:
         raise WorkflowError("journal and work directory must have separate paths; keep the journal outside workdir")
 
 
+def _retry_now() -> float:
+    value = time.time()
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+        raise WorkflowError("retry clock must be a finite nonnegative Unix timestamp")
+    return float(value)
+
+
+def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:
+    deadline = journal.retry_deadline(run_id, task.id)
+    if deadline is None:
+        return
+    if task.retry is None:
+        raise WorkflowError(f"task {task.id!r}: stored retry deadline has no retry policy")
+    started = time.monotonic()
+    while True:
+        remaining = deadline - _retry_now()
+        if remaining <= 0:
+            return
+        wait_budget = task.retry.delay_seconds + 1.0 - (time.monotonic() - started)
+        if wait_budget <= 0:
+            raise WorkflowError(f"task {task.id!r}: retry clock did not reach the stored deadline")
+        # A fixed policy never schedules more than its delay into the future.
+        # Allow small clock adjustments, but never silently shorten a deadline
+        # or wait without a bound after a large clock rollback/corrupt value.
+        if remaining > task.retry.delay_seconds + 1.0:
+            raise WorkflowError(
+                f"task {task.id!r}: retry deadline exceeds configured delay; "
+                "check the system clock and journal"
+            )
+        # Failed state + deadline are committed, and the run lock stays owned.
+        # Early sleep returns and interrupted waits cannot start an attempt.
+        time.sleep(min(remaining, wait_budget))
+
+
 def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> dict:
     _validate_locations(journal.path.resolve(), root)
     ordered = validate_workflow(workflow, root)
@@ -55,7 +90,10 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
                 journal.exhaust_task(run_id, task.id, max_attempts=policy.max_attempts)
                 journal.finish_run(run_id, "failed")
                 return inspect_run(journal, run_id)
+            _wait_for_retry(journal, run_id, task)
             root.mkdir(parents=True, exist_ok=True)
+            # The journal samples its clock after acquiring its SQL write
+            # transaction; a value sampled before BEGIN could become stale.
             attempt = journal.start_task(run_id, task.id)
             try:
                 result = execute_operation(task, root, attempt, inputs)
@@ -68,11 +106,8 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
                         journal.schedule_retry(
                             run_id, task.id, max_attempts=policy.max_attempts,
                             delay_seconds=policy.delay_seconds, error_type=type(exc).__name__,
+                            not_before=_retry_now() + policy.delay_seconds,
                         )
-                        # The failure and retry decision are durable before we
-                        # wait. No SQL transaction is held; the run lock remains
-                        # owned. A process exit here leaves a failed checkpoint.
-                        time.sleep(policy.delay_seconds)
                         continue
                 journal.finish_run(run_id, "failed")
                 return inspect_run(journal, run_id)

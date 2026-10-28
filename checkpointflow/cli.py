@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if not args.db.is_file():
                 raise WorkflowError(f"journal does not exist: {args.db}")
-            with Journal(args.db) as journal:
+            with Journal(args.db, read_only=True) as journal:
                 result = (inspect_run(journal, args.run_id) if args.command == "inspect"
                           else {"run_id": args.run_id, "events": journal.events(args.run_id)})
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))

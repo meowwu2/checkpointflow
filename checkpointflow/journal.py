@@ -10,9 +10,11 @@ from __future__ import annotations
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import sqlite3
 import stat
+import time
 from typing import Iterator
 
 
@@ -20,7 +22,8 @@ class JournalError(RuntimeError):
     """A checkpoint could not be read or a journal transition was rejected."""
 
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
+_ADD_RETRY_DEADLINE = "ALTER TABLE tasks ADD COLUMN retry_not_before REAL"
 _SCHEMA = (
     """CREATE TABLE runs (
         id TEXT PRIMARY KEY,
@@ -68,6 +71,18 @@ def _decode_json(value: str) -> object:
 
 def _reject_json_constant(value: str) -> None:
     raise ValueError(f"Non-finite JSON number: {value}")
+
+
+def _timestamp(value: object, label: str) -> float:
+    try:
+        if type(value) not in (int, float):
+            raise ValueError("expected a number")
+        converted = float(value)
+        if not math.isfinite(converted) or converted < 0:
+            raise ValueError("expected a finite nonnegative number")
+        return converted
+    except (ValueError, OverflowError) as exc:
+        raise JournalError(f"{label} must be a finite nonnegative number") from exc
 
 
 def _table_metadata(connection: sqlite3.Connection, name: str) -> tuple:
@@ -119,15 +134,13 @@ class Journal:
             if read_only:
                 self._connection.execute("PRAGMA query_only = ON")
                 version = self._connection.execute("PRAGMA user_version").fetchone()[0]
-                if version != _SCHEMA_VERSION:
+                if version not in (1, _SCHEMA_VERSION):
                     raise JournalError(
                         f"Cannot open journal read-only: schema version {version}; "
-                        f"expected {_SCHEMA_VERSION}"
+                        "expected 1 or 2"
                     )
                 return
             self._connection.execute("PRAGMA foreign_keys = ON")
-            self._connection.execute("PRAGMA journal_mode = WAL")
-            self._connection.execute("PRAGMA synchronous = FULL")
             with self._transaction() as connection:
                 version = connection.execute("PRAGMA user_version").fetchone()[0]
                 if version > _SCHEMA_VERSION:
@@ -137,7 +150,29 @@ class Journal:
                 if version == 0:
                     for statement in _SCHEMA:
                         connection.execute(statement)
+                    connection.execute(_ADD_RETRY_DEADLINE)
                     connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+                elif version in (1, _SCHEMA_VERSION):
+                    self.validate_schema()
+                    if version == 1:
+                        connection.execute(_ADD_RETRY_DEADLINE)
+                        connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+                else:
+                    raise JournalError(f"Unsupported journal schema version {version}")
+            # Physical connection configuration is separate from the atomic
+            # migration. Invalid schemas or failed ALTER/version writes never
+            # switch the source's journal mode.
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    self._connection.execute("PRAGMA journal_mode = WAL")
+                    break
+                except sqlite3.OperationalError as exc:
+                    if (getattr(exc, "sqlite_errorcode", None) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                            or time.monotonic() >= deadline):
+                        raise
+                    time.sleep(0.01)
+            self._connection.execute("PRAGMA synchronous = FULL")
         except (OSError, sqlite3.Error, JournalError) as exc:
             self.close()
             if isinstance(exc, JournalError):
@@ -259,7 +294,7 @@ class Journal:
             raise JournalError(f"Cannot list journal runs: {exc}") from exc
 
     def validate_schema(self) -> None:
-        """Reject incomplete or incompatible version-1 journal structures.
+        """Reject incomplete or incompatible supported journal structures.
 
         Required tables, columns, keys and indexes are compared with an
         in-memory instance of the supported schema. Extra unrelated objects
@@ -268,11 +303,13 @@ class Journal:
         connection = self._db()
         try:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version != _SCHEMA_VERSION:
-                raise JournalError(f"Unsupported journal schema version {version}; expected {_SCHEMA_VERSION}")
+            if version not in (1, _SCHEMA_VERSION):
+                raise JournalError(f"Unsupported journal schema version {version}; expected 1 or 2")
             with closing(sqlite3.connect(":memory:")) as reference:
                 for statement in _SCHEMA:
                     reference.execute(statement)
+                if version == 2:
+                    reference.execute(_ADD_RETRY_DEADLINE)
                 for name in ("runs", "tasks", "events"):
                     expected = _table_metadata(reference, name)
                     actual = _table_metadata(connection, name)
@@ -397,7 +434,21 @@ class Journal:
         except (OSError, sqlite3.Error, RuntimeError) as exc:
             raise JournalError(f"Cannot back up journal to {destination}: {exc}") from exc
 
-    def start_task(self, run_id: str, task_id: str) -> int:
+    def retry_deadline(self, run_id: str, task_id: str) -> float | None:
+        """Read the persisted retry time; legacy v1 journals have none."""
+        try:
+            connection = self._db()
+            row = self._task(connection, run_id, task_id)
+            if "retry_not_before" not in row.keys():
+                if connection.execute("PRAGMA user_version").fetchone()[0] == 1:
+                    return None
+                raise JournalError("Retry deadline column is missing from journal")
+            value = row["retry_not_before"]
+            return None if value is None else _timestamp(value, "Stored retry deadline")
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read retry deadline for {task_id!r}: {exc}") from exc
+
+    def start_task(self, run_id: str, task_id: str, *, now: float | None = None) -> int:
         """Move a pending or failed task to running and increment attempts."""
         with self._transaction() as connection:
             run = self._run(connection, run_id)
@@ -406,9 +457,17 @@ class Journal:
             row = self._task(connection, run_id, task_id)
             if row["status"] not in ("pending", "failed"):
                 raise JournalError(f"Cannot start task {task_id!r} with status {row['status']!r}")
+            deadline = row["retry_not_before"]
+            if deadline is not None:
+                deadline = _timestamp(deadline, "Stored retry deadline")
+            if now is not None or deadline is not None:
+                current_time = _timestamp(time.time() if now is None else now, "Current time")
+                if deadline is not None and current_time < deadline:
+                    raise JournalError(f"Task {task_id!r} cannot start before retry deadline {deadline}")
             attempts = row["attempts"] + 1
             connection.execute(
-                "UPDATE tasks SET status = 'running', attempts = ?, result_json = NULL, error = NULL "
+                "UPDATE tasks SET status = 'running', attempts = ?, result_json = NULL, error = NULL, "
+                "retry_not_before = NULL "
                 "WHERE run_id = ? AND task_id = ?",
                 (attempts, run_id, task_id),
             )
@@ -424,7 +483,7 @@ class Journal:
             if row["status"] != "running":
                 raise JournalError(f"Cannot succeed task {task_id!r} with status {row['status']!r}")
             connection.execute(
-                "UPDATE tasks SET status = 'succeeded', result_json = ?, error = NULL "
+                "UPDATE tasks SET status = 'succeeded', result_json = ?, error = NULL, retry_not_before = NULL "
                 "WHERE run_id = ? AND task_id = ?",
                 (result_json, run_id, task_id),
             )
@@ -447,7 +506,7 @@ class Journal:
 
     def schedule_retry(
         self, run_id: str, task_id: str, *, max_attempts: int,
-        delay_seconds: float, error_type: str,
+        delay_seconds: float, error_type: str, not_before: float | None = None,
     ) -> None:
         """Record a retry decision without claiming or starting an attempt."""
         with self._transaction() as connection:
@@ -457,6 +516,7 @@ class Journal:
                 raise JournalError("Retry delay_seconds must be a finite number from 0 to 60")
             if not isinstance(error_type, str) or not error_type.strip():
                 raise JournalError("Retry error_type must be a nonempty string")
+            deadline = None if not_before is None else _timestamp(not_before, "Retry not_before")
             run = self._run(connection, run_id)
             if run["status"] == "succeeded":
                 raise JournalError(f"Run has already succeeded: {run_id}")
@@ -465,11 +525,18 @@ class Journal:
                 raise JournalError(f"Cannot schedule retry for task {task_id!r} with status {row['status']!r}")
             if row["attempts"] >= max_attempts:
                 raise JournalError(f"Task {task_id!r} has reached its retry attempt limit")
-            self._event(connection, run_id, "task_retry_scheduled", task_id, {
+            payload = {
                 "attempt": row["attempts"], "next_attempt": row["attempts"] + 1,
                 "max_attempts": max_attempts, "delay_seconds": delay_seconds,
                 "error_type": error_type,
-            })
+            }
+            if deadline is not None:
+                connection.execute(
+                    "UPDATE tasks SET retry_not_before = ? WHERE run_id = ? AND task_id = ?",
+                    (deadline, run_id, task_id),
+                )
+                payload["not_before"] = deadline
+            self._event(connection, run_id, "task_retry_scheduled", task_id, payload)
 
     def exhaust_task(self, run_id: str, task_id: str, *, max_attempts: int) -> None:
         """Record an exhausted lifetime attempt budget, once per attempt/cap."""
@@ -516,7 +583,7 @@ class Journal:
             if last_error:
                 error += f"; last error: {last_error}"
             connection.execute(
-                "UPDATE tasks SET status = 'failed', result_json = NULL, error = ? "
+                "UPDATE tasks SET status = 'failed', result_json = NULL, error = ?, retry_not_before = NULL "
                 "WHERE run_id = ? AND task_id = ?", (error, run_id, task_id),
             )
             self._event(connection, run_id, "task_retry_exhausted", task_id,

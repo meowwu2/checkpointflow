@@ -53,7 +53,8 @@ class RetryRunnerTests(unittest.TestCase):
             return journal.get_run(self.run_id), journal.task_states(self.run_id), journal.events(self.run_id)
 
     def test_fail_once_auto_retry_preserves_inputs_and_runs_dependents_once(self):
-        with patch("checkpointflow.runner.time.sleep"):
+        with patch("checkpointflow.runner.time.time", return_value=1000), \
+             patch("checkpointflow.runner.time.sleep"):
             completed = runner.run_workflow(self.workflow(), self.database, self.workdir, self.run_id)
 
         self.assertEqual(completed["status"], "succeeded")
@@ -71,7 +72,7 @@ class RetryRunnerTests(unittest.TestCase):
         ])
         self.assertEqual(gate_events[2]["payload"], {
             "attempt": 1, "next_attempt": 2, "max_attempts": 3,
-            "delay_seconds": 0, "error_type": "RetryableOperationError",
+            "delay_seconds": 0, "error_type": "RetryableOperationError", "not_before": 1000,
         })
         self.assertNotIn("run_failed", [event["kind"] for event in events])
         before = self.snapshot()
@@ -81,6 +82,8 @@ class RetryRunnerTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_wait_has_committed_failure_no_sql_write_transaction_and_retains_run_lock(self):
+        clock = [1000.0]
+
         def observe_wait(delay):
             self.assertEqual(delay, 7.25)
             run, tasks, events = self.snapshot()
@@ -96,8 +99,10 @@ class RetryRunnerTests(unittest.TestCase):
             with self.assertRaises(RunLockedError):
                 with run_lock(self.database, self.run_id):
                     pass
+            clock[0] += delay
 
-        with patch("checkpointflow.runner.time.sleep", side_effect=observe_wait) as sleep:
+        with patch("checkpointflow.runner.time.time", side_effect=lambda: clock[0]), \
+             patch("checkpointflow.runner.time.sleep", side_effect=observe_wait) as sleep:
             completed = runner.run_workflow(self.workflow(delay_seconds=7.25),
                                             self.database, self.workdir, self.run_id)
         sleep.assert_called_once_with(7.25)
@@ -210,14 +215,19 @@ class RetryRunnerTests(unittest.TestCase):
 
     def test_retryable_failure_stops_at_cap_and_never_starts_dependents(self):
         original = runner.execute_operation
+        clock = [1000.0]
 
         def always_fail_gate(task, root, attempt, inputs):
             if task.id == "gate":
                 raise RetryableOperationError("still unavailable")
             return original(task, root, attempt, inputs)
 
+        def advance(delay):
+            clock[0] += delay
+
         with patch("checkpointflow.runner.execute_operation", side_effect=always_fail_gate), \
-             patch("checkpointflow.runner.time.sleep") as sleep:
+             patch("checkpointflow.runner.time.time", side_effect=lambda: clock[0]), \
+             patch("checkpointflow.runner.time.sleep", side_effect=advance) as sleep:
             failed = runner.run_workflow(self.workflow(3, 2), self.database, self.workdir, self.run_id)
         self.assertEqual(failed["status"], "failed")
         self.assertEqual(failed["tasks"]["prepare"]["attempts"], 1)
@@ -369,11 +379,19 @@ runner.time.sleep = exit_during_wait
         self.assertEqual(run["status"], "running")
         source = self.workdir / "input.json"
         modified_at = source.stat().st_mtime_ns
+        deadline = events[-1]["payload"]["not_before"]
+        clock = [deadline - 15]
 
-        with patch("checkpointflow.runner.time.sleep") as sleep:
+        def advance(delay):
+            self.assertEqual(delay, 15)
+            self.assertEqual(self.snapshot()[1]["gate"]["attempts"], 1)
+            clock[0] += delay
+
+        with patch("checkpointflow.runner.time.time", side_effect=lambda: clock[0]), \
+             patch("checkpointflow.runner.time.sleep", side_effect=advance) as sleep:
             completed = runner.resume_run(self.database, self.run_id)
 
-        sleep.assert_not_called()
+        sleep.assert_called_once_with(15)
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"]["prepare"], tasks["prepare"])
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)

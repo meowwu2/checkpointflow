@@ -164,7 +164,7 @@ class ExportJournalTests(unittest.TestCase):
         self.assertEqual(self.direct_record(), expected)
         self.assertEqual(expected[1]["later"]["status"], "running")
         self.assertEqual(expected[2][-1]["kind"], "task_started")
-        self.assertEqual(self.writer._db().execute("PRAGMA user_version").fetchone()[0], 1)
+        self.assertEqual(self.writer._db().execute("PRAGMA user_version").fetchone()[0], 2)
 
 
 if __name__ == "__main__":
