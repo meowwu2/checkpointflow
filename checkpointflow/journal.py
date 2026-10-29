@@ -11,6 +11,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
 import math
+import re
 from pathlib import Path
 import sqlite3
 import stat
@@ -22,8 +23,19 @@ class JournalError(RuntimeError):
     """A checkpoint could not be read or a journal transition was rejected."""
 
 
-_SCHEMA_VERSION = 2
+class RunCancellationRequested(JournalError):
+    """A persisted cancellation prevents further execution of this run."""
+
+
+_SCHEMA_VERSION = 3
 _ADD_RETRY_DEADLINE = "ALTER TABLE tasks ADD COLUMN retry_not_before REAL"
+_RUNS_V3 = """CREATE TABLE runs (
+    id TEXT PRIMARY KEY,
+    workflow_digest TEXT NOT NULL,
+    workflow_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('running', 'succeeded', 'failed', 'cancelled')),
+    cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1))
+)"""
 _SCHEMA = (
     """CREATE TABLE runs (
         id TEXT PRIMARY KEY,
@@ -85,6 +97,28 @@ def _timestamp(value: object, label: str) -> float:
         raise JournalError(f"{label} must be a finite nonnegative number") from exc
 
 
+def _normalized_create(statement: str) -> tuple[str, ...]:
+    """Normalize whitespace/identifier quoting while preserving SQL literals."""
+    tokens = re.findall(
+        r"--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|"
+        r"`(?:``|[^`])*`|\[[^\]]*\]|[A-Za-z_][A-Za-z_0-9]*|\d+|[^\s]",
+        statement, re.DOTALL,
+    )
+    normalized = []
+    for token in tokens:
+        if token.startswith(("--", "/*")) or token == ";":
+            continue
+        if token.startswith("'"):
+            normalized.append(token)
+        elif token.startswith(('"', '`')):
+            normalized.append(token[1:-1].replace(token[0] * 2, token[0]).lower())
+        elif token.startswith("["):
+            normalized.append(token[1:-1].lower())
+        else:
+            normalized.append(token.lower())
+    return tuple(normalized)
+
+
 def _table_metadata(connection: sqlite3.Connection, name: str) -> tuple:
     """Read structural signatures without depending on constraint/index order."""
     table = connection.execute(
@@ -134,31 +168,55 @@ class Journal:
             if read_only:
                 self._connection.execute("PRAGMA query_only = ON")
                 version = self._connection.execute("PRAGMA user_version").fetchone()[0]
-                if version not in (1, _SCHEMA_VERSION):
+                if version not in (1, 2, _SCHEMA_VERSION):
                     raise JournalError(
                         f"Cannot open journal read-only: schema version {version}; "
-                        "expected 1 or 2"
+                        "expected 1, 2 or 3"
                     )
                 return
-            self._connection.execute("PRAGMA foreign_keys = ON")
-            with self._transaction() as connection:
-                version = connection.execute("PRAGMA user_version").fetchone()[0]
-                if version > _SCHEMA_VERSION:
-                    raise JournalError(
-                        f"Journal schema version {version} is newer than supported version {_SCHEMA_VERSION}"
-                    )
-                if version == 0:
-                    for statement in _SCHEMA:
-                        connection.execute(statement)
-                    connection.execute(_ADD_RETRY_DEADLINE)
-                    connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
-                elif version in (1, _SCHEMA_VERSION):
-                    self.validate_schema()
-                    if version == 1:
+            self._connection.execute("PRAGMA foreign_keys = OFF")
+            try:
+                with self._transaction() as connection:
+                    version = connection.execute("PRAGMA user_version").fetchone()[0]
+                    if version > _SCHEMA_VERSION:
+                        raise JournalError(
+                            f"Journal schema version {version} is newer than supported version {_SCHEMA_VERSION}"
+                        )
+                    if version == 0:
+                        for position, statement in enumerate(_SCHEMA):
+                            connection.execute(_RUNS_V3 if position == 0 else statement)
                         connection.execute(_ADD_RETRY_DEADLINE)
                         connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
-                else:
-                    raise JournalError(f"Unsupported journal schema version {version}")
+                    elif version in (1, 2, _SCHEMA_VERSION):
+                        self.validate_schema()
+                        if version in (1, 2):
+                            legacy_sql = connection.execute(
+                                "SELECT sql FROM main.sqlite_master WHERE name = 'runs'"
+                            ).fetchone()[0]
+                            if _normalized_create(legacy_sql) != _normalized_create(_SCHEMA[0]):
+                                raise JournalError("Cannot migrate journal with unsupported legacy runs definition")
+                            incompatible = connection.execute(
+                                "SELECT name FROM main.sqlite_master WHERE type IN ('trigger', 'view') "
+                                "OR (type = 'index' AND tbl_name = 'runs' AND sql IS NOT NULL) LIMIT 1"
+                            ).fetchone()
+                            if incompatible:
+                                raise JournalError(f"Cannot migrate journal with dependent schema object {incompatible[0]!r}")
+                            if version == 1:
+                                connection.execute(_ADD_RETRY_DEADLINE)
+                            connection.execute(_RUNS_V3.replace("CREATE TABLE runs", "CREATE TABLE _checkpointflow_runs_v3", 1))
+                            connection.execute(
+                                "INSERT INTO _checkpointflow_runs_v3 (id,workflow_digest,workflow_json,status) "
+                                "SELECT id,workflow_digest,workflow_json,status FROM runs"
+                            )
+                            connection.execute("DROP TABLE runs")
+                            connection.execute("ALTER TABLE _checkpointflow_runs_v3 RENAME TO runs")
+                            if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                                raise JournalError("Foreign key violations prevent journal migration")
+                            connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+                    else:
+                        raise JournalError(f"Unsupported journal schema version {version}")
+            finally:
+                self._connection.execute("PRAGMA foreign_keys = ON")
             # Physical connection configuration is separate from the atomic
             # migration. Invalid schemas or failed ALTER/version writes never
             # switch the source's journal mode.
@@ -178,6 +236,9 @@ class Journal:
             if isinstance(exc, JournalError):
                 raise
             raise JournalError(f"Cannot open journal {self.path}: {exc}") from exc
+        except BaseException:
+            self.close()
+            raise
 
     def __enter__(self) -> Journal:
         self._db()
@@ -221,6 +282,20 @@ class Journal:
         return row
 
     @staticmethod
+    def _cancel_requested(row: sqlite3.Row) -> bool:
+        if "cancel_requested" not in row.keys():
+            return False
+        value = row["cancel_requested"]
+        if type(value) is not int or value not in (0, 1):
+            raise JournalError("Invalid cancellation flag in journal")
+        return bool(value)
+
+    @staticmethod
+    def _guard_cancellation(row: sqlite3.Row) -> None:
+        if row["status"] == "cancelled" or Journal._cancel_requested(row):
+            raise RunCancellationRequested(f"Cancellation requested for run {row['id']!r}")
+
+    @staticmethod
     def _task(connection: sqlite3.Connection, run_id: str, task_id: str) -> sqlite3.Row:
         Journal._run(connection, run_id)
         row = connection.execute(
@@ -242,6 +317,47 @@ class Journal:
             "INSERT INTO events (run_id, kind, task_id, payload_json, created_at) VALUES (?, ?, ?, ?, ?)",
             (run_id, kind, task_id, _encode_json(payload), datetime.now(timezone.utc).isoformat()),
         )
+
+    def _acknowledge_cancel(self, connection: sqlite3.Connection, run_id: str) -> bool:
+        run = self._run(connection, run_id)
+        if run["status"] in ("succeeded", "cancelled") or not self._cancel_requested(run):
+            return False
+        if connection.execute(
+            "SELECT 1 FROM tasks WHERE run_id = ? AND status = 'running' LIMIT 1", (run_id,)
+        ).fetchone():
+            raise JournalError("Cannot acknowledge cancellation while tasks are running")
+        connection.execute("UPDATE runs SET status = 'cancelled', cancel_requested = 0 WHERE id = ?", (run_id,))
+        connection.execute("UPDATE tasks SET retry_not_before = NULL WHERE run_id = ?", (run_id,))
+        self._event(connection, run_id, "run_cancelled")
+        return True
+
+    def request_cancel(self, run_id: str) -> bool:
+        """Persist a cancellation request once, acknowledging idle runs immediately."""
+        with self._transaction() as connection:
+            run = self._run(connection, run_id)
+            if run["status"] in ("succeeded", "cancelled"):
+                return False
+            changed = not self._cancel_requested(run)
+            if changed:
+                connection.execute("UPDATE runs SET cancel_requested = 1 WHERE id = ?", (run_id,))
+                self._event(connection, run_id, "run_cancel_requested")
+            if not connection.execute(
+                "SELECT 1 FROM tasks WHERE run_id = ? AND status = 'running' LIMIT 1", (run_id,)
+            ).fetchone():
+                return self._acknowledge_cancel(connection, run_id) or changed
+            return changed
+
+    def acknowledge_cancel(self, run_id: str) -> bool:
+        """Finish a requested cancellation after all claimed tasks have settled."""
+        with self._transaction() as connection:
+            return self._acknowledge_cancel(connection, run_id)
+
+    def raise_if_cancelled(self, run_id: str) -> None:
+        """Raise the cancellation control exception for pending or final requests."""
+        try:
+            self._guard_cancellation(self._run(self._db(), run_id))
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read cancellation state for {run_id!r}: {exc}") from exc
 
     def initialize_run(
         self, run_id: str, workflow_digest: str, workflow_json: str, task_ids: tuple[str, ...]
@@ -278,6 +394,7 @@ class Journal:
                 "digest": row["workflow_digest"],
                 "workflow_json": row["workflow_json"],
                 "status": row["status"],
+                "cancel_requested": self._cancel_requested(row),
             }
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read run {run_id!r}: {exc}") from exc
@@ -287,7 +404,8 @@ class Journal:
         try:
             return [
                 {"id": row["id"], "digest": row["workflow_digest"],
-                 "workflow_json": row["workflow_json"], "status": row["status"]}
+                 "workflow_json": row["workflow_json"], "status": row["status"],
+                 "cancel_requested": self._cancel_requested(row)}
                 for row in self._db().execute("SELECT * FROM runs ORDER BY id")
             ]
         except sqlite3.Error as exc:
@@ -303,12 +421,12 @@ class Journal:
         connection = self._db()
         try:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (1, _SCHEMA_VERSION):
-                raise JournalError(f"Unsupported journal schema version {version}; expected 1 or 2")
+            if version not in (1, 2, _SCHEMA_VERSION):
+                raise JournalError(f"Unsupported journal schema version {version}; expected 1, 2 or 3")
             with closing(sqlite3.connect(":memory:")) as reference:
-                for statement in _SCHEMA:
-                    reference.execute(statement)
-                if version == 2:
+                for position, statement in enumerate(_SCHEMA):
+                    reference.execute(_RUNS_V3 if version == 3 and position == 0 else statement)
+                if version >= 2:
                     reference.execute(_ADD_RETRY_DEADLINE)
                 for name in ("runs", "tasks", "events"):
                     expected = _table_metadata(reference, name)
@@ -324,6 +442,10 @@ class Journal:
                         )
                         if not present:
                             raise JournalError(f"Journal schema mismatch for required index {index_name!r}")
+                if version == 3:
+                    actual_sql = connection.execute("SELECT sql FROM main.sqlite_master WHERE name = 'runs'").fetchone()[0]
+                    if _normalized_create(actual_sql) != _normalized_create(_RUNS_V3):
+                        raise JournalError("Journal schema mismatch for runs cancellation constraints")
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot validate journal schema: {exc}") from exc
 
@@ -452,6 +574,7 @@ class Journal:
         """Move a pending or failed task to running and increment attempts."""
         with self._transaction() as connection:
             run = self._run(connection, run_id)
+            self._guard_cancellation(run)
             if run["status"] == "succeeded":
                 raise JournalError(f"Run has already succeeded: {run_id}")
             row = self._task(connection, run_id, task_id)
@@ -518,6 +641,7 @@ class Journal:
                 raise JournalError("Retry error_type must be a nonempty string")
             deadline = None if not_before is None else _timestamp(not_before, "Retry not_before")
             run = self._run(connection, run_id)
+            self._guard_cancellation(run)
             if run["status"] == "succeeded":
                 raise JournalError(f"Run has already succeeded: {run_id}")
             row = self._task(connection, run_id, task_id)
@@ -544,6 +668,7 @@ class Journal:
             if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
                 raise JournalError("Retry max_attempts must be an integer from 1 to 100")
             run = self._run(connection, run_id)
+            self._guard_cancellation(run)
             if run["status"] == "succeeded":
                 raise JournalError(f"Run has already succeeded: {run_id}")
             row = self._task(connection, run_id, task_id)
@@ -595,6 +720,7 @@ class Journal:
             raise JournalError(f"Invalid final run status: {status!r}")
         with self._transaction() as connection:
             row = self._run(connection, run_id)
+            self._guard_cancellation(row)
             if row["status"] == "succeeded":
                 if status == "succeeded":
                     return
@@ -616,7 +742,7 @@ class Journal:
         """Reset interrupted attempts for retry, preserving completed results."""
         with self._transaction() as connection:
             run = self._run(connection, run_id)
-            if run["status"] == "succeeded":
+            if run["status"] in ("succeeded", "cancelled"):
                 return 0
             rows = connection.execute(
                 "SELECT task_id, attempts FROM tasks WHERE run_id = ? AND status = 'running' ORDER BY position",
@@ -633,6 +759,8 @@ class Journal:
                 )
             if rows:
                 connection.execute("UPDATE runs SET status = 'running' WHERE id = ?", (run_id,))
+            if self._cancel_requested(run):
+                self._acknowledge_cancel(connection, run_id)
             return len(rows)
 
     def events(self, run_id: str) -> list[dict]:

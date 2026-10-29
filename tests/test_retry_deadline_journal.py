@@ -70,7 +70,7 @@ class RetryDeadlineJournalTests(unittest.TestCase):
         path = self.path if path is None else path
         with closing(sqlite3.connect(path)) as connection:
             return (
-                connection.execute("SELECT * FROM runs ORDER BY id").fetchall(),
+                connection.execute("SELECT id,workflow_digest,workflow_json,status FROM runs ORDER BY id").fetchall(),
                 connection.execute("SELECT run_id,task_id,position,status,attempts,result_json,error "
                                    "FROM tasks ORDER BY run_id,position").fetchall(),
                 connection.execute("SELECT * FROM events ORDER BY seq").fetchall(),
@@ -96,7 +96,7 @@ class RetryDeadlineJournalTests(unittest.TestCase):
         encoded = json.dumps(exported, sort_keys=True, ensure_ascii=True).encode()
         expected_hash = hashlib.sha256(encoded).hexdigest()
         with Journal(self.path) as journal:
-            self.assertEqual(journal._db().execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(journal._db().execute("PRAGMA user_version").fetchone()[0], 3)
             journal.validate_schema()
             self.assertEqual(journal.get_run("legacy")["digest"], workflow_digest(workflow))
             self.assertEqual(journal.get_run("legacy")["workflow_json"], before[0][0][2])
@@ -149,7 +149,7 @@ class RetryDeadlineJournalTests(unittest.TestCase):
                             if failure == "alter" and action == sqlite3.SQLITE_ALTER_TABLE:
                                 return sqlite3.SQLITE_DENY
                             if (failure == "version" and action == sqlite3.SQLITE_PRAGMA
-                                    and first.lower() == "user_version" and second == "2"):
+                                    and first.lower() == "user_version" and second == "3"):
                                 return sqlite3.SQLITE_DENY
                             return sqlite3.SQLITE_OK
                         connection.set_authorizer(authorize)
@@ -198,7 +198,7 @@ class RetryDeadlineJournalTests(unittest.TestCase):
         self.assertEqual(self.logical_data(), before)
         with Journal(self.path, read_only=True) as reader:
             reader.validate_schema()
-            self.assertEqual(reader._db().execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(reader._db().execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(reader._db().execute("PRAGMA journal_mode").fetchone()[0], "delete")
             self.assertIsNone(reader.retry_deadline("legacy", "gate"))
 
@@ -212,7 +212,7 @@ class RetryDeadlineJournalTests(unittest.TestCase):
                 return journal._db().execute("PRAGMA user_version").fetchone()[0]
 
         with ThreadPoolExecutor(max_workers=4) as executor:
-            self.assertEqual(list(executor.map(open_journal, range(4))), [2] * 4)
+            self.assertEqual(list(executor.map(open_journal, range(4))), [3] * 4)
         self.assertEqual(self.logical_data(), before)
         with Journal(self.path, read_only=True) as reader:
             self.assertEqual([row[1] for row in reader._db().execute("PRAGMA table_info(tasks)")].count("retry_not_before"), 1)

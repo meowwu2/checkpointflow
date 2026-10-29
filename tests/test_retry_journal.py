@@ -202,7 +202,7 @@ class RetryJournalTest(unittest.TestCase):
         self.assertEqual(self.journal.recover_interrupted("retry"), 0)
         self.journal.finish_run("retry", "failed")
         self.assertEqual((self.journal.read_run_snapshot("retry"), self.journal.events("retry")), before)
-        self.assertEqual(self.journal._db().execute("PRAGMA user_version").fetchone()[0], 2)
+        self.assertEqual(self.journal._db().execute("PRAGMA user_version").fetchone()[0], 3)
 
 
 if __name__ == "__main__":

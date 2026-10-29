@@ -49,7 +49,9 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
              patch("checkpointflow.runner.time.sleep", side_effect=WaitingProcessExit) as sleep:
             with self.assertRaises(WaitingProcessExit):
                 runner.run_workflow(self.workflow(), self.database, self.workdir, self.run_id)
-        sleep.assert_called_once_with(10.0)
+        sleep.assert_called_once()
+        self.assertGreater(sleep.call_args.args[0], 0)
+        self.assertLessEqual(sleep.call_args.args[0], 0.25)
         run, tasks, events, deadline = self.snapshot()
         self.assertEqual(run["status"], "running")
         self.assertEqual(tasks["gate"]["status"], "failed")
@@ -67,7 +69,8 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
         original = runner.execute_operation
 
         def wait(remaining):
-            self.assertEqual(remaining, 6.0)
+            self.assertGreater(remaining, 0)
+            self.assertLessEqual(remaining, 0.25)
             self.assertFalse(self.workdir.exists())
             self.assertEqual(self.snapshot(), before)
             # A waiting executor owns its run lock, but no SQLite write transaction.
@@ -90,7 +93,7 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
              patch("checkpointflow.runner.execute_operation", side_effect=execute):
             completed = runner.resume_run(self.database, self.run_id)
 
-        sleep.assert_called_once_with(6.0)
+        self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 6.0)
         self.assertEqual(started, [(2, 110.0)])
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)
@@ -112,7 +115,8 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
              patch("checkpointflow.runner.execute_operation") as execute:
             with self.assertRaisesRegex(WorkflowError, "clock did not reach"):
                 runner.resume_run(self.database, self.run_id)
-        self.assertEqual([call.args[0] for call in sleep.call_args_list], [6.0, 5.0])
+        self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 11.0)
+        self.assertTrue(all(0 < call.args[0] <= 0.25 for call in sleep.call_args_list))
         execute.assert_not_called()
         self.assertEqual(self.snapshot(), before)
         self.assertFalse(self.workdir.exists())
@@ -139,13 +143,15 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
 
         def wait(remaining):
             waits.append(remaining)
+            self.assertGreater(remaining, 0)
+            self.assertLessEqual(remaining, 0.25)
             self.assertFalse(self.workdir.exists())
             self.assertEqual(self.snapshot()[1]["gate"]["attempts"], 1)
-            clock[0] += 2.0 if len(waits) == 1 else remaining
+            clock[0] += remaining / 2 if len(waits) == 1 else remaining
 
         def execute(task, root, attempt, inputs):
             self.assertEqual(clock[0], 110.0)
-            self.assertEqual(waits, [6.0, 4.0])
+            self.assertAlmostEqual(sum(waits), 6.125)
             return original(task, root, attempt, inputs)
 
         with patch("checkpointflow.runner.time.time", side_effect=lambda: clock[0]), \
@@ -155,7 +161,7 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
 
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)
-        self.assertEqual(waits, [6.0, 4.0])
+        self.assertAlmostEqual(sum(waits), 6.125)
 
     def test_clock_rollback_refuses_execution_without_clamping_or_new_attempt(self):
         before = self.suspend_at_wait()
@@ -182,7 +188,9 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
                      patch("checkpointflow.runner.execute_operation") as execute:
                     with self.assertRaises(WaitingProcessExit):
                         runner.resume_run(self.database, self.run_id)
-                sleep.assert_called_once_with(110.0 - now)
+                sleep.assert_called_once()
+                self.assertGreater(sleep.call_args.args[0], 0)
+                self.assertLessEqual(sleep.call_args.args[0], 0.25)
                 execute.assert_not_called()
                 self.assertFalse(self.workdir.exists())
                 self.assertEqual(self.snapshot(), before)
@@ -197,7 +205,8 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
         clock = [104.0]
 
         def wait(remaining):
-            self.assertEqual(remaining, 6.0)
+            self.assertGreater(remaining, 0)
+            self.assertLessEqual(remaining, 0.25)
             self.assertFalse(self.workdir.exists())
             self.assertEqual(self.snapshot(destination)[1]["gate"]["attempts"], 1)
             self.assertEqual(self.snapshot(destination)[3], 110.0)
@@ -207,7 +216,7 @@ class RetryDeadlineRunnerTests(unittest.TestCase):
              patch("checkpointflow.runner.time.sleep", side_effect=wait) as sleep:
             completed = runner.resume_run(destination, self.run_id)
 
-        sleep.assert_called_once_with(6.0)
+        self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 6.0)
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)
         self.assertIsNone(self.snapshot(destination)[3])

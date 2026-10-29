@@ -12,7 +12,7 @@ from .integrity import check_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
 from .model import WorkflowError, load_workflow, workflow_digest
-from .runner import inspect_run, resume_run, run_workflow, validate_workflow
+from .runner import cancel_run, inspect_run, resume_run, run_workflow, validate_workflow
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     backup.add_argument("--output", type=Path, required=True)
     for name, help_text in (
         ("resume", "continue a stored run after failure or interruption"),
+        ("cancel", "request durable cancellation at a safe execution boundary"),
         ("inspect", "show persisted task states"),
         ("events", "show the execution journal in sequence order"),
         ("check", "verify recorded output artifacts without changing the run"),
@@ -53,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id)
         elif args.command == "resume":
             result = resume_run(args.db, args.run_id)
+        elif args.command == "cancel":
+            result = cancel_run(args.db, args.run_id)
         elif args.command == "check":
             result = check_run(args.db, args.run_id)
         elif args.command == "backup":
@@ -68,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
         if args.command == "check":
             return 0 if result["ok"] else 1
+        if args.command in ("run", "resume") and result.get("status") == "cancelled":
+            return 130
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
     except (WorkflowError, JournalError, RunLockedError, OSError, ValueError, TypeError, RecursionError) as exc:
         print(json.dumps({"error": str(exc), "type": type(exc).__name__}, ensure_ascii=True),

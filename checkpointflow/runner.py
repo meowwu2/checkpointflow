@@ -7,7 +7,7 @@ import math
 import re
 import time
 
-from .journal import Journal
+from .journal import Journal, RunCancellationRequested
 from .locking import run_lock
 from .model import Task, Workflow, WorkflowError, canonical_json, workflow_digest
 from .operations import execute_operation, validate_operation
@@ -42,6 +42,7 @@ def _retry_now() -> float:
 
 
 def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:
+    journal.raise_if_cancelled(run_id)
     deadline = journal.retry_deadline(run_id, task.id)
     if deadline is None:
         return
@@ -49,6 +50,7 @@ def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:
         raise WorkflowError(f"task {task.id!r}: stored retry deadline has no retry policy")
     started = time.monotonic()
     while True:
+        journal.raise_if_cancelled(run_id)
         remaining = deadline - _retry_now()
         if remaining <= 0:
             return
@@ -65,18 +67,30 @@ def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:
             )
         # Failed state + deadline are committed, and the run lock stays owned.
         # Early sleep returns and interrupted waits cannot start an attempt.
-        time.sleep(min(remaining, wait_budget))
+        time.sleep(min(remaining, wait_budget, 0.25))
 
 
 def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> dict:
+    try:
+        journal.raise_if_cancelled(run_id)
+        return _execute_active(journal, run_id, workflow, root)
+    except RunCancellationRequested:
+        # The caller owns this run's OS lock. No live operation is executing
+        # here; an interrupted attempt must be recorded before cancellation.
+        journal.recover_interrupted(run_id)
+        journal.acknowledge_cancel(run_id)
+        return inspect_run(journal, run_id)
+
+
+def _execute_active(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> dict:
     _validate_locations(journal.path.resolve(), root)
     ordered = validate_workflow(workflow, root)
     if set(journal.task_states(run_id)) != {task.id for task in ordered}:
         raise WorkflowError("stored task checkpoints do not match the workflow")
     journal.recover_interrupted(run_id)
-    if not ordered and journal.get_run(run_id)["status"] != "succeeded":
-        root.mkdir(parents=True, exist_ok=True)
+    journal.raise_if_cancelled(run_id)
     for task in ordered:
+        journal.raise_if_cancelled(run_id)
         states = journal.task_states(run_id)
         if states[task.id]["status"] == "succeeded":
             continue
@@ -84,6 +98,7 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
             raise WorkflowError(f"task {task.id!r}: dependencies are not complete")
         inputs = {dependency: states[dependency]["result"] for dependency in task.needs}
         while True:
+            journal.raise_if_cancelled(run_id)
             state = journal.task_states(run_id)[task.id]
             policy = task.retry
             if policy is not None and state["attempts"] >= policy.max_attempts:
@@ -91,14 +106,17 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
                 journal.finish_run(run_id, "failed")
                 return inspect_run(journal, run_id)
             _wait_for_retry(journal, run_id, task)
-            root.mkdir(parents=True, exist_ok=True)
             # The journal samples its clock after acquiring its SQL write
             # transaction; a value sampled before BEGIN could become stale.
             attempt = journal.start_task(run_id, task.id)
             try:
+                root.mkdir(parents=True, exist_ok=True)
                 result = execute_operation(task, root, attempt, inputs)
+            except RunCancellationRequested:
+                raise
             except Exception as exc:
                 journal.fail_task(run_id, task.id, f"{type(exc).__name__}: {exc}")
+                journal.raise_if_cancelled(run_id)
                 if policy is not None:
                     if attempt >= policy.max_attempts:
                         journal.exhaust_task(run_id, task.id, max_attempts=policy.max_attempts)
@@ -112,6 +130,7 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
                 journal.finish_run(run_id, "failed")
                 return inspect_run(journal, run_id)
             journal.succeed_task(run_id, task.id, result)
+            journal.raise_if_cancelled(run_id)
             break
     if journal.get_run(run_id)["status"] != "succeeded":
         journal.finish_run(run_id, "succeeded")
@@ -121,6 +140,7 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
 def inspect_run(journal: Journal, run_id: str) -> dict:
     run = journal.get_run(run_id)
     return {"run_id": run_id, "status": run["status"], "digest": run["digest"],
+            "cancel_requested": run["cancel_requested"],
             "tasks": journal.task_states(run_id)}
 
 
@@ -147,5 +167,26 @@ def resume_run(database: Path | str, run_id: str) -> dict:
         raise WorkflowError(f"journal does not exist: {database}")
     with run_lock(database, run_id), Journal(database) as journal:
         run = journal.get_run(run_id)
+        if run["status"] == "cancelled":
+            return inspect_run(journal, run_id)
+        if run["cancel_requested"]:
+            journal.recover_interrupted(run_id)
+            journal.acknowledge_cancel(run_id)
+            return inspect_run(journal, run_id)
         workflow, root = load_run_definition(run)
         return _execute(journal, run_id, workflow, root)
+
+
+def cancel_run(database: Path | str, run_id: str) -> dict:
+    """Persist cancellation without acquiring the active executor's run lock.
+
+    An unclaimed run is acknowledged immediately. A claimed operation keeps
+    ownership until its result is recorded; the executor then acknowledges.
+    """
+    _validate_run_id(run_id)
+    database = Path(database).resolve()
+    if not database.is_file():
+        raise WorkflowError(f"journal does not exist: {database}")
+    with Journal(database) as journal:
+        journal.request_cancel(run_id)
+        return inspect_run(journal, run_id)

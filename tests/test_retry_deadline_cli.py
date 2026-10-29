@@ -206,7 +206,7 @@ runner.run_workflow(load_workflow(sys.argv[1]), sys.argv[2], sys.argv[3], sys.ar
         self.assertEqual((source.read_bytes(), source.stat().st_mtime_ns), original_file)
         self.assertTrue((self.workdir / "report.json").is_file())
         after = self.raw_snapshot()
-        self.assertEqual(after["version"], 2)
+        self.assertEqual(after["version"], 3)
         self.assertIn("retry_not_before", after["columns"])
         self.assertEqual(after["events"][:len(before["events"])], before["events"])
         self.assertTrue(all(value is None for value in self.deadlines().values()))
@@ -228,17 +228,17 @@ runner.run_workflow(load_workflow(sys.argv[1]), sys.argv[2], sys.argv[3], sys.ar
         self.assertNotIn("retry_not_before", before["columns"])
         self.assertFalse((self.workdir / "report.json").exists())
 
-    def test_version_three_is_future_schema_and_never_downgraded_or_migrated(self):
+    def test_version_four_is_future_schema_and_never_downgraded_or_migrated(self):
         self.legacy_journal()
         with closing(sqlite3.connect(self.database)) as connection:
-            connection.execute("PRAGMA user_version = 3")
+            connection.execute("PRAGMA user_version = 4")
         before = self.raw_snapshot()
         content = self.database.read_bytes()
         for command in ("export", "resume"):
             with self.subTest(command=command):
                 error = self.assert_error(self.cli(command, self.run_id, "--db", self.database))
                 self.assertEqual(error["type"], "JournalError")
-                self.assertIn("3", error["error"])
+                self.assertIn("4", error["error"])
                 self.assertEqual(self.raw_snapshot(), before)
                 self.assertEqual(self.database.read_bytes(), content)
         self.assertNotIn("retry_not_before", before["columns"])
@@ -309,7 +309,7 @@ runner.run_workflow(load_workflow(sys.argv[1]), sys.argv[2], sys.argv[3], sys.ar
         completed = self.assert_result(self.cli("resume", self.run_id, "--db", self.database, command=command))
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)
-        self.assertEqual(self.raw_snapshot()["version"], 2)
+        self.assertEqual(self.raw_snapshot()["version"], 3)
 
         other_database = self.root / "state" / "bad-deadline.sqlite"
         other_workdir = self.root / "other-work"

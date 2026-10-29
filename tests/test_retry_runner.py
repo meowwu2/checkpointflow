@@ -85,7 +85,8 @@ class RetryRunnerTests(unittest.TestCase):
         clock = [1000.0]
 
         def observe_wait(delay):
-            self.assertEqual(delay, 7.25)
+            self.assertGreater(delay, 0)
+            self.assertLessEqual(delay, 0.25)
             run, tasks, events = self.snapshot()
             self.assertEqual(tasks["gate"]["status"], "failed")
             self.assertEqual(tasks["gate"]["attempts"], 1)
@@ -105,7 +106,7 @@ class RetryRunnerTests(unittest.TestCase):
              patch("checkpointflow.runner.time.sleep", side_effect=observe_wait) as sleep:
             completed = runner.run_workflow(self.workflow(delay_seconds=7.25),
                                             self.database, self.workdir, self.run_id)
-        sleep.assert_called_once_with(7.25)
+        self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 7.25)
         self.assertEqual(completed["status"], "succeeded")
 
     def test_only_whitelisted_transient_os_errors_are_automatically_retried(self):
@@ -235,8 +236,8 @@ class RetryRunnerTests(unittest.TestCase):
         self.assertEqual(failed["tasks"]["report"]["status"], "pending")
         self.assertEqual(failed["tasks"]["report"]["attempts"], 0)
         self.assertFalse((self.workdir / "report.json").exists())
-        self.assertEqual(sleep.call_count, 2)
-        self.assertEqual([call.args for call in sleep.call_args_list], [(2,), (2,)])
+        self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 4)
+        self.assertTrue(all(0 < call.args[0] <= 0.25 for call in sleep.call_args_list))
         events = self.snapshot()[2]
         scheduled = [event["payload"] for event in events if event["kind"] == "task_retry_scheduled"]
         self.assertEqual([(item["attempt"], item["next_attempt"]) for item in scheduled], [(1, 2), (2, 3)])
@@ -254,13 +255,12 @@ class RetryRunnerTests(unittest.TestCase):
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)
         self.assertFalse(any(event["kind"].startswith("task_retry_") for event in self.snapshot()[2]))
 
-    def test_completed_empty_workflow_resume_does_not_recreate_removed_workdir(self):
+    def test_completed_empty_workflow_and_resume_do_not_create_workdir(self):
         workflow = parse_workflow({"name": "empty", "tasks": []})
         completed = runner.run_workflow(workflow, self.database, self.workdir, self.run_id)
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"], {})
-        self.assertTrue(self.workdir.is_dir())
-        self.workdir.rmdir()
+        self.assertFalse(self.workdir.exists())
         before = self.snapshot()
 
         self.assertEqual(runner.resume_run(self.database, self.run_id), completed)
@@ -383,7 +383,8 @@ runner.time.sleep = exit_during_wait
         clock = [deadline - 15]
 
         def advance(delay):
-            self.assertEqual(delay, 15)
+            self.assertGreater(delay, 0)
+            self.assertLessEqual(delay, 0.25)
             self.assertEqual(self.snapshot()[1]["gate"]["attempts"], 1)
             clock[0] += delay
 
@@ -391,7 +392,7 @@ runner.time.sleep = exit_during_wait
              patch("checkpointflow.runner.time.sleep", side_effect=advance) as sleep:
             completed = runner.resume_run(self.database, self.run_id)
 
-        sleep.assert_called_once_with(15)
+        self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 15)
         self.assertEqual(completed["status"], "succeeded")
         self.assertEqual(completed["tasks"]["prepare"], tasks["prepare"])
         self.assertEqual(completed["tasks"]["gate"]["attempts"], 2)
