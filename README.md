@@ -45,6 +45,33 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 
 所有命令也可通过 `python dist/checkpointflow.pyz ...` 执行。
 
+## 分页查看历史
+
+长运行可以按原始事件序号读取一小段：
+
+```sh
+python -m checkpointflow events demo --db .local/demo/journal.sqlite --limit 100
+```
+
+输出增加 `page`，包含 `after`、`through`、`next_after` 和 `has_more`。
+首次默认从 0 开始，`through` 固定为该运行当时最后一条事件的序号。
+`has_more` 为 true 时，下一页同时传入返回的 `next_after` 和同一个 `through`：
+
+```sh
+python -m checkpointflow events demo --db .local/demo/journal.sqlite --limit 100 --after 189 --through 246
+```
+
+示例数字需替换为实际返回值。重复至 `has_more: false`、`next_after: null`，
+即可读完固定前缀；翻页期间新增的事件不混入该窗口。序号在不同运行间共享，允许间隙。
+要读取新增历史，以旧 `through` 为 `--after`，省略 `--through` 捕获新上界。
+`--limit` 为 1—1000；游标为非负 64 位 SQLite 整数，`after <= through`，
+显式上界不得超过该运行当前最后序号。游标选项必须与 `--limit` 一起使用。
+
+每页用独立只读快照，不取得执行锁、不恢复任务；最多返回并解码 limit 条事件。
+限制行数而非单条载荷字节数。游标只适用于同一日志及运行，固定前缀依赖正常追加，不防御人工改写或数据库替换，
+也不提供跨页一致的当前检查点；完整一致记录使用 `export`。
+不带分页选项时保留原来的全部事件输出，格式不变。
+
 ## 有界自动重试
 
 任务可以增加 `"retry": {"max_attempts": 3, "delay_seconds": 0.1}`，
@@ -205,9 +232,10 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - [一致运行记录导出](docs/design/0006-consistent-run-export.md)
 - [持久化重试等待与日志升级](docs/design/0007-durable-retry-deadlines.md)
 - [持久化取消与安全边界](docs/design/0008-durable-cancellation.md)
+- [有界事件分页与固定历史前缀](docs/design/0009-bounded-event-pages.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
-- [十天路线图](docs/ROADMAP.md)
+- [开发路线与最终验收](docs/ROADMAP.md)
 - [五个后续方向](docs/TODO.md)
 - [来源要求对应关系](docs/SOURCE_REQUIREMENTS.md)
 

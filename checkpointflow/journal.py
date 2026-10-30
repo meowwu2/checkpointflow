@@ -763,6 +763,69 @@ class Journal:
                 self._acknowledge_cancel(connection, run_id)
             return len(rows)
 
+    def event_page(
+        self, run_id: str, *, limit: int, after: int = 0, through: int | None = None,
+    ) -> dict:
+        """Read a bounded event page from one committed snapshot.
+
+        Carry both ``next_after`` and ``through`` into the next call to keep
+        traversing the same append-only prefix while a writer adds events.
+        Sequence numbers are global journal identities, not row offsets.
+        Cursors belong to the same journal and run; they do not authenticate
+        database identity or detect manual changes to previously stored rows.
+        """
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise JournalError("Event page limit must be an integer from 1 to 1000")
+        for name, value in (("after", after), ("through", through)):
+            if name == "through" and value is None:
+                continue
+            if type(value) is not int or not 0 <= value <= 2**63 - 1:
+                raise JournalError(f"Event page {name} must be a nonnegative SQLite integer")
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read event page during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                self.validate_schema()
+                # Do not load the saved workflow or any task result just to
+                # inspect a history page. Either can be large or malformed.
+                if connection.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone() is None:
+                    raise JournalError(f"Unknown run: {run_id}")
+                latest = connection.execute(
+                    "SELECT COALESCE(MAX(seq), 0) FROM events WHERE run_id = ?", (run_id,),
+                ).fetchone()[0]
+                boundary = latest if through is None else through
+                if boundary > latest:
+                    raise JournalError("Event page through exceeds this run's latest committed sequence")
+                if after > boundary:
+                    raise JournalError("Event page after must not exceed through")
+                rows = connection.execute(
+                    "SELECT seq, kind, task_id, payload_json, created_at FROM events "
+                    "WHERE run_id = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?",
+                    (run_id, after, boundary, limit + 1),
+                ).fetchall()
+                has_more = len(rows) > limit
+                events = [
+                    {"seq": row["seq"], "kind": row["kind"], "task_id": row["task_id"],
+                     "payload": _decode_json(row["payload_json"]), "created_at": row["created_at"]}
+                    for row in rows[:limit]
+                ]
+                page = {
+                    "run_id": run_id,
+                    "events": events,
+                    "page": {"limit": limit, "after": after, "through": boundary,
+                             "next_after": events[-1]["seq"] if has_more else None,
+                             "has_more": has_more},
+                }
+                connection.commit()
+                return page
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read event page for {run_id!r}: {exc}") from exc
+
     def events(self, run_id: str) -> list[dict]:
         """Return this run's committed events in increasing sequence order."""
         try:

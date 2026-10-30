@@ -41,11 +41,19 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("run_id")
         command.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+        if name == "events":
+            command.add_argument("--limit", type=int, help="return a bounded page of 1-1000 events")
+            command.add_argument("--after", type=int, help="read events after this global sequence (requires --limit)")
+            command.add_argument("--through", type=int, help="keep the first page's sequence ceiling (requires --limit)")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
         return 0
     try:
+        if args.command == "events" and args.limit is None and (
+            args.after is not None or args.through is not None
+        ):
+            raise WorkflowError("events --after and --through require --limit")
         if args.command == "plan":
             workflow = load_workflow(args.workflow)
             result = {"name": workflow.name, "digest": workflow_digest(workflow),
@@ -66,8 +74,15 @@ def main(argv: list[str] | None = None) -> int:
             if not args.db.is_file():
                 raise WorkflowError(f"journal does not exist: {args.db}")
             with Journal(args.db, read_only=True) as journal:
-                result = (inspect_run(journal, args.run_id) if args.command == "inspect"
-                          else {"run_id": args.run_id, "events": journal.events(args.run_id)})
+                if args.command == "inspect":
+                    result = inspect_run(journal, args.run_id)
+                elif args.limit is not None:
+                    result = journal.event_page(
+                        args.run_id, limit=args.limit,
+                        after=0 if args.after is None else args.after, through=args.through,
+                    )
+                else:
+                    result = {"run_id": args.run_id, "events": journal.events(args.run_id)}
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
         if args.command == "check":
             return 0 if result["ok"] else 1
