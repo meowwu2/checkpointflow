@@ -469,6 +469,45 @@ class Journal:
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read task states for {run_id!r}: {exc}") from exc
 
+    def read_diagnostic_snapshot(self, run_id: str) -> tuple[dict, dict]:
+        """Read persisted execution conditions without loading results or history.
+
+        A caller-owned transaction is left intact. The returned run and task
+        conditions belong to one committed snapshot, including cancellation
+        and retry deadlines; no task is recovered or claimed by this read.
+        """
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read diagnostic snapshot during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                self.validate_schema()
+                run = self.get_run(run_id)
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                deadline_column = "retry_not_before" if version >= 2 else "NULL AS retry_not_before"
+                rows = connection.execute(
+                    "SELECT task_id, status, attempts, error, " + deadline_column
+                    + " FROM tasks WHERE run_id = ? ORDER BY position", (run_id,),
+                ).fetchall()
+                states = {
+                    row["task_id"]: {
+                        "status": row["status"], "attempts": row["attempts"], "error": row["error"],
+                        "retry_not_before": (
+                            _timestamp(row["retry_not_before"], "Stored retry deadline")
+                            if row["retry_not_before"] is not None else None
+                        ),
+                    }
+                    for row in rows
+                }
+                connection.commit()
+                return run, states
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read diagnostic snapshot for {run_id!r}: {exc}") from exc
+
     def read_run_snapshot(self, run_id: str) -> tuple[dict, dict]:
         """Read a run and its task states from one committed database snapshot.
 

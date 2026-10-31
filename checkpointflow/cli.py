@@ -7,6 +7,7 @@ import sys
 
 from . import __version__
 from .backup import backup_journal
+from .diagnostics import diagnose_run
 from .exporting import export_run
 from .integrity import check_run
 from .journal import Journal, JournalError
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         ("resume", "continue a stored run after failure or interruption"),
         ("cancel", "request durable cancellation at a safe execution boundary"),
         ("inspect", "show persisted task states"),
+        ("diagnose", "explain persisted task blockers and retry budgets"),
         ("events", "show the execution journal in sequence order"),
         ("check", "verify recorded output artifacts without changing the run"),
         ("export", "export one consistent run definition, checkpoints and history as JSON"),
@@ -66,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
             result = cancel_run(args.db, args.run_id)
         elif args.command == "check":
             result = check_run(args.db, args.run_id)
+        elif args.command == "diagnose":
+            result = diagnose_run(args.db, args.run_id)
         elif args.command == "backup":
             result = backup_journal(args.db, args.output)
         elif args.command == "export":
