@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from . import __version__
+from .attempts import report_attempts
 from .backup import backup_journal
 from .diagnostics import diagnose_run
 from .exporting import export_run
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         ("cancel", "request durable cancellation at a safe execution boundary"),
         ("inspect", "show persisted task states"),
         ("diagnose", "explain persisted task blockers and retry budgets"),
+        ("attempts", "show a bounded history of attempts for one task"),
         ("events", "show the execution journal in sequence order"),
         ("check", "verify recorded output artifacts without changing the run"),
         ("export", "export one consistent run definition, checkpoints and history as JSON"),
@@ -47,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--limit", type=int, help="return a bounded page of 1-1000 events")
             command.add_argument("--after", type=int, help="read events after this global sequence (requires --limit)")
             command.add_argument("--through", type=int, help="keep the first page's sequence ceiling (requires --limit)")
+        elif name == "attempts":
+            command.add_argument("--task", required=True, help="task identifier within the run")
+            command.add_argument("--limit", type=int, default=100, help="return 1-1000 attempts (default: 100)")
+            command.add_argument("--after", type=int, default=0, help="read attempts whose start sequence is after this value")
+            command.add_argument("--through", type=int, help="keep the first page's event sequence ceiling")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -70,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
             result = check_run(args.db, args.run_id)
         elif args.command == "diagnose":
             result = diagnose_run(args.db, args.run_id)
+        elif args.command == "attempts":
+            result = report_attempts(args.db, args.run_id, args.task,
+                                     limit=args.limit, after=args.after, through=args.through)
         elif args.command == "backup":
             result = backup_journal(args.db, args.output)
         elif args.command == "export":

@@ -93,6 +93,23 @@ python -m checkpointflow diagnose demo --db .local/demo/journal.sqlite
 也不升级旧日志或改变尝试预算。文件差异仍用 `check`，过去的逐次事件仍用 `events`。
 诊断失败/取消运行正常退出 0；日志、定义或检查点不合法时退出 2。
 
+## 查看某个步骤的历次尝试
+
+```sh
+python -m checkpointflow attempts demo --task gate --db .local/demo/journal.sqlite --limit 100
+```
+
+`attempts` 将历史开始与成功、失败或中断事件对应起来，保留每次的原错误、时间和全局序号。
+恢复示例的 gate 可看到第一次 failed、第二次 succeeded；查询不读取成功结果或改变当前检查点。
+`elapsed_seconds` 是带时区事件时间的墙钟差，不是纯执行耗时。时间非法或反转时返回 null 并给出 time_issue，
+尚无结束事件时也不使用当前时间补造耗时。`recorded_running` 只表示指定历史前缀内没有结束，不证明进程仍活着。
+
+page 中有后页时，将 next_after 作为 `--after`，并同时携带首次返回的 `--through`。
+该游标是开始事件的原始 seq，limit 默认 100、范围 1—1000，允许跨任务的序号间隙。
+固定上界会排除后来追加的完成和新尝试；省略上界则重新捕获当前末尾。
+游标仅用于同一日志及任务，限制返回尝试数，不限制载荷字节数或全部 SQL 扫描量。
+命令只读、无需执行锁，不要求原始定义或工作目录存在；完整原始决策仍通过 `events` 查询。
+
 ## 有界自动重试
 
 任务可以增加 `"retry": {"max_attempts": 3, "delay_seconds": 0.1}`，
@@ -168,7 +185,7 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 
 当前日志 schema 为 v3，保存重试最早时间与原生取消状态。`run` / `resume` / `cancel` 可写打开旧 v1/v2 时会事务升级，
 保留定义、检查点、尝试和事件，旧记录没有最早时间，不补造历史等待。
-`inspect`、`diagnose`、`events`、`check`、`export` 和 `backup` 可直接读取 v1/v2 而不升级；备份保持源版本。
+`inspect`、`diagnose`、`attempts`、`events`、`check`、`export` 和 `backup` 可直接读取 v1/v2 而不升级；备份保持源版本。
 需要保留旧版程序可用的副本时，可先用 `backup` 备份，再执行恢复。
 迁移事务失败会回滚结构、数据和版本；迁移提交后的连接配置错误应单独排查。
 为避免重建时丢失扩展，旧库的视图、触发器、runs 非自动索引及非标准表内约束会明确拒绝升级。
@@ -255,6 +272,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - [持久化取消与安全边界](docs/design/0008-durable-cancellation.md)
 - [有界事件分页与固定历史前缀](docs/design/0009-bounded-event-pages.md)
 - [运行阻塞与重试预算诊断](docs/design/0010-persisted-run-diagnosis.md)
+- [固定历史前缀中的逐次尝试报告](docs/design/0011-task-attempt-history.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

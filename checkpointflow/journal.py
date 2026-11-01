@@ -802,6 +802,93 @@ class Journal:
                 self._acknowledge_cancel(connection, run_id)
             return len(rows)
 
+    def read_attempt_page(
+        self, run_id: str, task_id: str, *, limit: int,
+        after: int = 0, through: int | None = None,
+    ) -> dict:
+        """Read a page of start/end event pairs at one committed prefix.
+
+        Cursors are original start-event sequence numbers. Carry the returned
+        ceiling into later calls to exclude completions and new attempts that
+        are committed afterwards. Success result payloads are not loaded.
+        """
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise JournalError("Attempt page limit must be an integer from 1 to 1000")
+        for name, value in (("after", after), ("through", through)):
+            if name == "through" and value is None:
+                continue
+            if type(value) is not int or not 0 <= value <= 2**63 - 1:
+                raise JournalError(f"Attempt page {name} must be a nonnegative SQLite integer")
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read attempt page during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                self.validate_schema()
+                if connection.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone() is None:
+                    raise JournalError(f"Unknown run: {run_id}")
+                if connection.execute(
+                    "SELECT 1 FROM tasks WHERE run_id = ? AND task_id = ?", (run_id, task_id),
+                ).fetchone() is None:
+                    raise JournalError(f"Unknown task {task_id!r} in run {run_id!r}")
+                latest = connection.execute(
+                    "SELECT COALESCE(MAX(seq), 0) FROM events WHERE run_id = ?", (run_id,),
+                ).fetchone()[0]
+                boundary = latest if through is None else through
+                if boundary > latest:
+                    raise JournalError("Attempt page through exceeds this run's latest committed sequence")
+                if after > boundary:
+                    raise JournalError("Attempt page after must not exceed through")
+                starts = connection.execute(
+                    "SELECT seq, kind, task_id, payload_json, created_at FROM events "
+                    "WHERE run_id = ? AND task_id = ? AND kind = 'task_started' "
+                    "AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?",
+                    (run_id, task_id, after, boundary, limit + 1),
+                ).fetchall()
+
+                def event(row: sqlite3.Row) -> dict:
+                    return {
+                        "seq": row["seq"], "kind": row["kind"], "task_id": row["task_id"],
+                        "payload": (_decode_json(row["payload_json"])
+                                    if row["payload_json"] is not None else None),
+                        "created_at": row["created_at"],
+                    }
+
+                attempts = []
+                for position, start in enumerate(starts[:limit]):
+                    next_start = starts[position + 1]["seq"] if position + 1 < len(starts) else None
+                    upper_clause = " AND seq < ?" if next_start is not None else ""
+                    parameters = (run_id, task_id, start["seq"], boundary)
+                    if next_start is not None:
+                        parameters += (next_start,)
+                    ends = connection.execute(
+                        "SELECT seq, kind, task_id, CASE WHEN kind IN ('task_failed', 'task_interrupted') "
+                        "THEN payload_json ELSE NULL END AS payload_json, created_at FROM events "
+                        "WHERE run_id = ? AND task_id = ? AND seq > ? AND seq <= ? "
+                        "AND kind IN ('task_succeeded', 'task_failed', 'task_interrupted')"
+                        + upper_clause + " ORDER BY seq LIMIT 2", parameters,
+                    ).fetchall()
+                    if len(ends) > 1:
+                        raise JournalError(f"Multiple completion events for task {task_id!r} start {start['seq']}")
+                    if not ends and next_start is not None:
+                        raise JournalError(f"Missing completion event before task {task_id!r} start {next_start}")
+                    attempts.append({"start": event(start), "end": event(ends[0]) if ends else None})
+                has_more = len(starts) > limit
+                page = {
+                    "run_id": run_id, "task_id": task_id, "attempts": attempts,
+                    "page": {"limit": limit, "after": after, "through": boundary,
+                             "next_after": attempts[-1]["start"]["seq"] if has_more else None,
+                             "has_more": has_more},
+                }
+                connection.commit()
+                return page
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read attempts for {run_id!r}/{task_id!r}: {exc}") from exc
+
     def event_page(
         self, run_id: str, *, limit: int, after: int = 0, through: int | None = None,
     ) -> dict:
