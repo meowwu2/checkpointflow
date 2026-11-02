@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "independent-reports",
+  "tasks": [
+    {"id": "left", "op": "write_json", "params": {"path": "left/input.json", "data": {"value": 21}}},
+    {"id": "right", "op": "write_json", "params": {"path": "right/input.json", "data": {"value": 42}}},
+    {"id": "left_digest", "op": "hash_file", "needs": ["left"], "params": {"path": "left/input.json"}},
+    {"id": "right_digest", "op": "hash_file", "needs": ["right"], "params": {"path": "right/input.json"}},
+    {"id": "report", "op": "collect", "needs": ["left_digest", "right_digest"], "params": {"path": "report.json"}}
+  ]
+}

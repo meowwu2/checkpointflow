@@ -1,4 +1,4 @@
-"""Sequential execution from immutable definitions and durable task states."""
+"""Execution from immutable definitions and durable task states."""
 
 from pathlib import Path
 from uuid import uuid4
@@ -21,11 +21,20 @@ def _validate_run_id(run_id: str) -> None:
         raise WorkflowError("run id must be 1-128 letters, digits, dots, dashes or underscores")
 
 
-def validate_workflow(workflow: Workflow, workdir: Path | str):
+def _validate_jobs(jobs: int) -> None:
+    if type(jobs) is not int or not 1 <= jobs <= 32:
+        raise WorkflowError("jobs must be an integer from 1 to 32")
+
+
+def validate_workflow(workflow: Workflow, workdir: Path | str, *, jobs: int = 1):
+    _validate_jobs(jobs)
     root = Path(workdir).resolve()
     ordered = plan(workflow)
     for task in ordered:
         validate_operation(task, root)
+    if jobs > 1:
+        from .access import validate_parallel_access
+        validate_parallel_access(ordered, root)
     return ordered
 
 
@@ -70,10 +79,10 @@ def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:
         time.sleep(min(remaining, wait_budget, 0.25))
 
 
-def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> dict:
+def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path, *, jobs: int = 1) -> dict:
     try:
         journal.raise_if_cancelled(run_id)
-        return _execute_active(journal, run_id, workflow, root)
+        return _execute_active(journal, run_id, workflow, root, jobs=jobs)
     except RunCancellationRequested:
         # The caller owns this run's OS lock. No live operation is executing
         # here; an interrupted attempt must be recorded before cancellation.
@@ -82,13 +91,21 @@ def _execute(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> d
         return inspect_run(journal, run_id)
 
 
-def _execute_active(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> dict:
+def _execute_active(journal: Journal, run_id: str, workflow: Workflow, root: Path, *, jobs: int = 1) -> dict:
     _validate_locations(journal.path.resolve(), root)
-    ordered = validate_workflow(workflow, root)
+    ordered = validate_workflow(workflow, root, jobs=jobs)
     if set(journal.task_states(run_id)) != {task.id for task in ordered}:
         raise WorkflowError("stored task checkpoints do not match the workflow")
     journal.recover_interrupted(run_id)
     journal.raise_if_cancelled(run_id)
+    if jobs > 1:
+        from .parallel import execute_parallel
+        status = execute_parallel(
+            journal, run_id, ordered, root, jobs, operation=execute_operation,
+            wait_for_retry=_wait_for_retry, retry_now=_retry_now,
+        )
+        journal.finish_run(run_id, status)
+        return inspect_run(journal, run_id)
     for task in ordered:
         journal.raise_if_cancelled(run_id)
         states = journal.task_states(run_id)
@@ -145,11 +162,12 @@ def inspect_run(journal: Journal, run_id: str) -> dict:
 
 
 def run_workflow(workflow: Workflow, database: Path | str, workdir: Path | str,
-                 run_id: str | None = None) -> dict:
+                 run_id: str | None = None, *, jobs: int = 1) -> dict:
+    _validate_jobs(jobs)
     run_id = run_id or uuid4().hex[:16]
     _validate_run_id(run_id)
     root = Path(workdir).resolve()
-    validate_workflow(workflow, root)  # Fail invalid definitions before creating any state.
+    validate_workflow(workflow, root, jobs=jobs)  # Fail before creating any state.
     database = Path(database).resolve()
     _validate_locations(database, root)
     snapshot = json.dumps({"workflow": json.loads(canonical_json(workflow)),
@@ -157,10 +175,11 @@ def run_workflow(workflow: Workflow, database: Path | str, workdir: Path | str,
     with run_lock(database, run_id), Journal(database) as journal:
         journal.initialize_run(run_id, workflow_digest(workflow), snapshot,
                                tuple(task.id for task in workflow.tasks))
-        return _execute(journal, run_id, workflow, root)
+        return _execute(journal, run_id, workflow, root, jobs=jobs)
 
 
-def resume_run(database: Path | str, run_id: str) -> dict:
+def resume_run(database: Path | str, run_id: str, *, jobs: int = 1) -> dict:
+    _validate_jobs(jobs)
     _validate_run_id(run_id)
     database = Path(database).resolve()
     if not database.is_file():
@@ -174,7 +193,7 @@ def resume_run(database: Path | str, run_id: str) -> dict:
             journal.acknowledge_cancel(run_id)
             return inspect_run(journal, run_id)
         workflow, root = load_run_definition(run)
-        return _execute(journal, run_id, workflow, root)
+        return _execute(journal, run_id, workflow, root, jobs=jobs)
 
 
 def cancel_run(database: Path | str, run_id: str) -> dict:

@@ -24,11 +24,13 @@ def main(argv: list[str] | None = None) -> int:
     planning = commands.add_parser("plan", help="validate a workflow without executing it")
     planning.add_argument("workflow", type=Path)
     planning.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
+    planning.add_argument("--jobs", type=int, default=1, help="validate for 1-32 concurrent operations (default: 1)")
     running = commands.add_parser("run", help="start a new durable run")
     running.add_argument("workflow", type=Path)
     running.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
     running.add_argument("--run-id")
     running.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    running.add_argument("--jobs", type=int, default=1, help="run 1-32 operations in bounded waves (default: 1)")
     backup = commands.add_parser("backup", help="create a consistent standalone copy of the whole journal")
     backup.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
     backup.add_argument("--output", type=Path, required=True)
@@ -45,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("run_id")
         command.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+        if name == "resume":
+            command.add_argument("--jobs", type=int, default=1, help="resume with 1-32 concurrent operations (default: 1)")
         if name == "events":
             command.add_argument("--limit", type=int, help="return a bounded page of 1-1000 events")
             command.add_argument("--after", type=int, help="read events after this global sequence (requires --limit)")
@@ -66,11 +70,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "plan":
             workflow = load_workflow(args.workflow)
             result = {"name": workflow.name, "digest": workflow_digest(workflow),
-                      "order": [task.id for task in validate_workflow(workflow, args.workdir)]}
+                      "order": [task.id for task in validate_workflow(workflow, args.workdir, jobs=args.jobs)]}
+            if args.jobs != 1:
+                result["jobs"] = args.jobs
         elif args.command == "run":
-            result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id)
+            result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)
         elif args.command == "resume":
-            result = resume_run(args.db, args.run_id)
+            result = resume_run(args.db, args.run_id, jobs=args.jobs)
         elif args.command == "cancel":
             result = cancel_run(args.db, args.run_id)
         elif args.command == "check":
@@ -103,6 +109,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
+    except KeyboardInterrupt:
+        print(json.dumps({"error": "interrupted", "type": "KeyboardInterrupt"}), file=sys.stderr)
+        return 130
     except (WorkflowError, JournalError, RunLockedError, OSError, ValueError, TypeError, RecursionError) as exc:
         print(json.dumps({"error": str(exc), "type": type(exc).__name__}, ensure_ascii=True),
               file=sys.stderr)

@@ -4,7 +4,7 @@
 用 JSON 定义有依赖关系的文件任务，失败或进程中断后从持久化检查点继续执行，
 保留已经记录成功的步骤，并用事件日志解释每次尝试。
 
-适用于本地报告生成、数据处理和可复现的文件流水线。当前版本串行执行，
+适用于本地报告生成、数据处理和可复现的文件流水线。默认串行执行，也支持显式受限并行，
 提供确定性 DAG 规划、事务化状态与事件、跨平台运行锁、恢复和一致运行导出 CLI。
 
 ## 离线运行
@@ -44,6 +44,29 @@ python -m checkpointflow events demo --db .local/demo/journal.sqlite
 同一数据库中的运行 ID 不可重复创建；再次体验时使用新的 ID 和工作目录。
 
 所有命令也可通过 `python dist/checkpointflow.pyz ...` 执行。
+
+## 受限并行执行
+
+```sh
+python -m checkpointflow plan examples/parallel.json --workdir .local/parallel/work --jobs 2
+python -m checkpointflow run examples/parallel.json --db .local/parallel/journal.sqlite --workdir .local/parallel/work --run-id parallel-demo --jobs 2
+```
+
+plan、run、resume 的 `--jobs` 范围为 1—32，默认 1 保持串行。
+大于 1 时，从依赖已经成功的步骤中按 ID 选出一波，最多同时执行 jobs 个操作；
+本波已领取操作全部结算后才进入下一波。所选步骤的重试等待在本波领取前完成，不保证始终填满并发槽。
+恢复时可以改变 jobs，工作流指纹和已有成功检查点、生命周期尝试预算保持不变。
+
+无依赖顺序的写/写或读/写若共享路径、祖先路径或已识别的文件别名，会在新运行创建前拒绝。
+读/读共享与有依赖顺序的覆盖允许。并行模式保守视大小写和 Unicode 规范等价名称为冲突，
+另拒绝尾随点/空格及冒号等有别名歧义的路径组件；串行模式保持原有路径政策。
+可增加依赖明确顺序，或使用不同输出路径。检查只读元数据，仍不防御外部程序并发改动目录或文件。
+
+观察到不能自动重试或已耗尽的失败后停止新领取，已领取操作保存真实结果再停止；
+取消同样等待已领取操作完成，不会杀线程或撤销文件。Ctrl+C 会等在途操作结束并保留已提交结果，
+输出结构化中断错误并退出 130；无法返回的操作没有硬终止时限。
+主线程嵌入调用若安装了自定义 SIGINT 处理器，当前并行模式会在领取前拒绝；CLI 的默认处理器受支持。
+并行仍可能重复未确认的副作用，保持至少执行一次语义，不保证固定完成顺序或性能提升。
 
 ## 分页查看历史
 
@@ -236,7 +259,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 
 未知字段、未知操作、重复身份、非法路径、缺失依赖和依赖环均会被拒绝。
 `plan` 只校验和规划，不创建数据库或产物；可用 `--workdir` 指定路径校验的基准。
-多个步骤同时就绪时按步骤 ID 字典序执行；任务声明顺序不影响工作流指纹。
+多个步骤同时就绪时按步骤 ID 字典序选择；默认串行，显式并行时完成顺序取决于调度。任务声明顺序不影响工作流指纹。
 
 ## 持久化与恢复边界
 
@@ -247,7 +270,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
 
 当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
-网络文件系统、分布式调度、并行 worker、指数退避、取消撤销、任意版本迁移和恢复前强制预检尚未实现。
+网络文件系统、分布式调度、指数退避、取消撤销、任意版本迁移和恢复前强制预检尚未实现。
 
 ## 命令与退出码
 
@@ -258,7 +281,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
 | `1` | `run` / `resume` 步骤失败，或 `check` 发现产物差异/无法验证；查看 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
-| `130` | `run` / `resume` 的运行已取消；成功检查点保留 |
+| `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
 ## 开发记录
 
@@ -273,6 +296,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - [有界事件分页与固定历史前缀](docs/design/0009-bounded-event-pages.md)
 - [运行阻塞与重试预算诊断](docs/design/0010-persisted-run-diagnosis.md)
 - [固定历史前缀中的逐次尝试报告](docs/design/0011-task-attempt-history.md)
+- [受限并行波次与日志所有权](docs/design/0012-bounded-parallel-waves.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
