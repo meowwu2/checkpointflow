@@ -1,7 +1,7 @@
 """Small, explicit operations whose effects are confined to a workspace."""
 
 from hashlib import sha256
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 from typing import Any
 import json
 import os
@@ -12,16 +12,67 @@ from .model import Task, WorkflowError
 from .retry import RetryableOperationError
 
 
+def _resolution_key(path: PurePath) -> PurePath:
+    """Compare resolved DOS/UNC paths independently of an extended prefix.
+
+    Windows non-strict realpath can retain that prefix when a missing parent
+    is created during resolution. Device/volume namespaces are not aliases of
+    ordinary DOS or UNC paths and must retain their distinct identities.
+    This is only a comparison key; the returned operation path preserves the
+    caller root's namespace when resolution does not relocate that root.
+    """
+    if isinstance(path, PureWindowsPath):
+        drive = path.drive
+        if (len(drive) == 6 and drive.startswith("\\\\?\\")
+                and drive[4] in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                and drive[5] == ":"):
+            return PureWindowsPath(str(path)[4:])
+        if (drive[:8].upper() == "\\\\?\\UNC\\"
+                and len(drive[8:].split("\\")) == 2
+                and all(drive[8:].split("\\"))):
+            return PureWindowsPath("\\\\" + str(path)[8:])
+    return path
+
+
+def _ordinary_windows_component(component: str) -> bool:
+    """Whether extended-to-ordinary rebasing preserves a file component."""
+    if (component.endswith((".", " "))
+            or any(character in '<>:"/\\|?*' or ord(character) < 32 for character in component)):
+        return False
+    basename = component.partition(".")[0].rstrip(" ").upper()
+    return basename not in {
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        *("COM" + digit for digit in "123456789¹²³"),
+        *("LPT" + digit for digit in "123456789¹²³"),
+    }
+
+
 def safe_path(root: Path, value: object) -> Path:
     if not isinstance(value, str) or not value or "\0" in value:
         raise WorkflowError("operation path must be a nonempty relative string")
     relative = Path(value)
     if relative.is_absolute() or PureWindowsPath(value).drive:
         raise WorkflowError("operation path must be relative to the work directory")
+    resolved_root = root.resolve()
     candidate = (root / relative).resolve()
-    if not candidate.is_relative_to(root.resolve()) or candidate == root.resolve():
+    root_key, candidate_key = _resolution_key(resolved_root), _resolution_key(candidate)
+    if not candidate_key.is_relative_to(root_key) or candidate_key == root_key:
         raise WorkflowError("operation path escapes the work directory")
-    return candidate
+    inside = candidate_key.relative_to(root_key)
+    # Resolution of the root can retain the extended prefix for the same
+    # missing-parent race. Keep an already absolute caller root when only its
+    # namespace/case differs, so later result paths remain relative to it.
+    # A symlink or lexical traversal that actually relocates the root does not
+    # satisfy this equality and must keep the resolved location instead.
+    anchor = root if root.is_absolute() and _resolution_key(root) == root_key else resolved_root
+    if (isinstance(candidate, PureWindowsPath)
+            and candidate.drive != candidate_key.drive
+            and anchor.drive == _resolution_key(anchor).drive
+            and not all(_ordinary_windows_component(part) for part in inside.parts)):
+        # A real symlink can point to a name only representable in an extended
+        # namespace. Do not silently turn that into a different ordinary file.
+        raise WorkflowError("resolved operation path cannot use the work directory's Windows namespace")
+    return anchor / inside
 
 
 def validate_operation(task: Task, root: Path) -> None:

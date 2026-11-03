@@ -283,6 +283,23 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 | `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
+## 可复现规模验收
+
+仓库附带标准库开发工具，分别测量纯 DAG 规划、真实文件执行和只读诊断，保留全部重复样本：
+
+```sh
+python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4 --repeats 3 --plan-sizes 100 1000 10000
+```
+
+先创建 `.local`；输出目录必须尚不存在，工具不会清理或复用旧实验。
+每个执行样本有独立数据库与工作目录，分支数 B 对应 `2*B+1` 个写入、哈希及汇总步骤。
+报告保存在新目录的 `report.json`，包含固定输入摘要、环境、全部原始阶段耗时和汇总，
+同时验证产物、分页、诊断、逐次尝试、备份及恢复保留检查点的契约。
+纯规划单独覆盖链、宽图及扇入图；它没有文件准入或 SQLite 提交，节点数不能等同于文件执行规模。
+新目录不表示冷缓存，不以耗时阈值判通过，也不承诺并行提速；方法见
+[规模验收设计](docs/design/0013-reproducible-scale-acceptance.md)。
+已运行矩阵的环境、所有样本及摘要见[完整脱敏结果](docs/benchmarks/2026-11-03.json)；数据库和工作产物保留在本地忽略目录。
+
 ## 开发记录
 
 - [设计与取舍](docs/design/0001-durable-runner.md)
@@ -297,6 +314,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - [运行阻塞与重试预算诊断](docs/design/0010-persisted-run-diagnosis.md)
 - [固定历史前缀中的逐次尝试报告](docs/design/0011-task-attempt-history.md)
 - [受限并行波次与日志所有权](docs/design/0012-bounded-parallel-waves.md)
+- [可复现规模与端到端验收](docs/design/0013-reproducible-scale-acceptance.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
