@@ -113,7 +113,7 @@ python -m checkpointflow diagnose demo --db .local/demo/journal.sqlite
 `evaluated_at` 是比较截止时间使用的 Unix 时间，等待数字随墙钟变化。
 
 命令不读取产物、运行锁、任务结果或全部事件，不要求原定义文件和工作目录仍然存在，
-也不升级旧日志或改变尝试预算。文件差异仍用 `check`，过去的逐次事件仍用 `events`。
+也不升级旧日志或改变尝试预算。文件证据可用 `check` 或 `preflight` 查看，逐次事件可用 `events` 查看。
 诊断失败/取消运行正常退出 0；日志、定义或检查点不合法时退出 2。
 
 ## 查看某个步骤的历次尝试
@@ -188,6 +188,20 @@ JSON 中包含逐项期望/观测值、跳过原因、计数和总体 `ok`。
 失败运行的部分输出可能完好，零个可检查产物也可能返回 `ok: true`。
 这是当次只读诊断，不是持续监控；并发外部修改仍可能影响观察结果。
 
+## 恢复前查看文件证据
+
+```sh
+python -m checkpointflow preflight demo --db .local/demo/journal.sqlite
+```
+
+`preflight` 在同一个检查点快照中选取成功的产物和 `hash_file` 读取记录，检查对应文件的大小和 SHA-256。
+输入条目带有声明路径、当前解析路径和直接依赖该步骤的任务状态。若声明路径改指另一个位置，会报告 `retargeted`。
+未成功的哈希步骤单列在 `unobserved_inputs`，保留其未观测状态。
+
+退出码 0 表示所有已检查条目匹配。若 `summary.checked` 为零，报告只说明当前没有可比对的文件证据。
+差异或单项无法验证时退出 1，数据库或检查点错误退出 2。文件系统观察发生在读取数据库快照之后。
+报告用于在单独调用 `resume` 前查看历史证据，恢复仍遵循既有检查点和重试规则。
+
 ## 日志一致性备份
 
 先准备一个已有的私有备份目录（例如 `.local/backups`），再执行：
@@ -208,7 +222,7 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 
 当前日志 schema 为 v3，保存重试最早时间与原生取消状态。`run` / `resume` / `cancel` 可写打开旧 v1/v2 时会事务升级，
 保留定义、检查点、尝试和事件，旧记录没有最早时间，不补造历史等待。
-`inspect`、`diagnose`、`attempts`、`events`、`check`、`export` 和 `backup` 可直接读取 v1/v2 而不升级；备份保持源版本。
+`inspect`、`diagnose`、`attempts`、`events`、`check`、`preflight`、`export` 和 `backup` 可直接读取 v1/v2，备份保持源版本。
 需要保留旧版程序可用的副本时，可先用 `backup` 备份，再执行恢复。
 迁移事务失败会回滚结构、数据和版本；迁移提交后的连接配置错误应单独排查。
 为避免重建时丢失扩展，旧库的视图、触发器、runs 非自动索引及非标准表内约束会明确拒绝升级。
@@ -279,7 +293,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
-| `1` | `run` / `resume` 步骤失败，或 `check` 发现产物差异/无法验证；查看 JSON 结果 |
+| `1` | `run` / `resume` 步骤失败，或 `check` / `preflight` 发现文件差异或无法验证。详情见 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 | `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
@@ -315,6 +329,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [固定历史前缀中的逐次尝试报告](docs/design/0011-task-attempt-history.md)
 - [受限并行波次与日志所有权](docs/design/0012-bounded-parallel-waves.md)
 - [可复现规模与端到端验收](docs/design/0013-reproducible-scale-acceptance.md)
+- [恢复前的文件证据报告](docs/design/0014-read-only-recovery-preflight.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

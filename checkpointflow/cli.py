@@ -10,7 +10,7 @@ from .attempts import report_attempts
 from .backup import backup_journal
 from .diagnostics import diagnose_run
 from .exporting import export_run
-from .integrity import check_run
+from .integrity import check_run, preflight_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
 from .model import WorkflowError, load_workflow, workflow_digest
@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         ("attempts", "show a bounded history of attempts for one task"),
         ("events", "show the execution journal in sequence order"),
         ("check", "verify recorded output artifacts without changing the run"),
+        ("preflight", "compare recorded input and output fingerprints without resuming the run"),
         ("export", "export one consistent run definition, checkpoints and history as JSON"),
     ):
         command = commands.add_parser(name, help=help_text)
@@ -81,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
             result = cancel_run(args.db, args.run_id)
         elif args.command == "check":
             result = check_run(args.db, args.run_id)
+        elif args.command == "preflight":
+            result = preflight_run(args.db, args.run_id)
         elif args.command == "diagnose":
             result = diagnose_run(args.db, args.run_id)
         elif args.command == "attempts":
@@ -104,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     result = {"run_id": args.run_id, "events": journal.events(args.run_id)}
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
-        if args.command == "check":
+        if args.command in ("check", "preflight"):
             return 0 if result["ok"] else 1
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130
