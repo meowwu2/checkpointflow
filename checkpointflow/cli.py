@@ -14,7 +14,7 @@ from .integrity import check_run, preflight_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
 from .model import WorkflowError, load_workflow, workflow_digest
-from .runner import cancel_run, inspect_run, resume_run, run_workflow, validate_workflow
+from .runner import ResumePreflightError, cancel_run, inspect_run, resume_run, run_workflow, validate_workflow
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
         if name == "resume":
             command.add_argument("--jobs", type=int, default=1, help="resume with 1-32 concurrent operations (default: 1)")
+            command.add_argument("--preflight", action="store_true",
+                                 help="require recorded file fingerprints to match before resuming")
         if name == "events":
             command.add_argument("--limit", type=int, help="return a bounded page of 1-1000 events")
             command.add_argument("--after", type=int, help="read events after this global sequence (requires --limit)")
@@ -77,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "run":
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)
         elif args.command == "resume":
-            result = resume_run(args.db, args.run_id, jobs=args.jobs)
+            result = resume_run(args.db, args.run_id, jobs=args.jobs, preflight=args.preflight)
         elif args.command == "cancel":
             result = cancel_run(args.db, args.run_id)
         elif args.command == "check":
@@ -112,6 +114,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
+    except ResumePreflightError as exc:
+        print(json.dumps({"error": str(exc), "type": type(exc).__name__, "preflight": exc.report},
+                         ensure_ascii=True, allow_nan=False), file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         print(json.dumps({"error": "interrupted", "type": "KeyboardInterrupt"}), file=sys.stderr)
         return 130

@@ -8,12 +8,21 @@ import re
 import time
 
 from .journal import Journal, RunCancellationRequested
+from .integrity import preflight_run
 from .locking import run_lock
 from .model import Task, Workflow, WorkflowError, canonical_json, workflow_digest
 from .operations import execute_operation, validate_operation
 from .planner import plan
 from .retry import is_retryable
 from .snapshot import load_run_definition
+
+
+class ResumePreflightError(WorkflowError):
+    """Recorded file differences prevent an explicitly guarded resume."""
+
+    def __init__(self, report: dict):
+        self.report = report
+        super().__init__("resume preflight rejected recorded file differences")
 
 
 def _validate_run_id(run_id: str) -> None:
@@ -178,22 +187,53 @@ def run_workflow(workflow: Workflow, database: Path | str, workdir: Path | str,
         return _execute(journal, run_id, workflow, root, jobs=jobs)
 
 
-def resume_run(database: Path | str, run_id: str, *, jobs: int = 1) -> dict:
+def _check_resume_preflight(database: Path, run_id: str) -> None:
+    """Check files under the run lock before any writable journal is opened."""
+    with Journal(database, read_only=True) as journal:
+        journal.validate_schema()
+        run = journal.get_run(run_id)
+    if run["status"] in ("succeeded", "cancelled") or run["cancel_requested"]:
+        return
+    probe_error = None
+    try:
+        report = preflight_run(database, run_id)
+    except Exception as exc:
+        probe_error = exc
+    # Cancellation can be requested independently of the executor's OS lock
+    # while the file probes run. Let its existing acknowledgement path proceed.
+    with Journal(database, read_only=True) as journal:
+        journal.validate_schema()
+        run = journal.get_run(run_id)
+    if run["status"] in ("succeeded", "cancelled") or run["cancel_requested"]:
+        return
+    if probe_error is not None:
+        raise probe_error
+    if not report["ok"]:
+        raise ResumePreflightError(report)
+
+
+def resume_run(database: Path | str, run_id: str, *, jobs: int = 1,
+               preflight: bool = False) -> dict:
     _validate_jobs(jobs)
     _validate_run_id(run_id)
+    if type(preflight) is not bool:
+        raise WorkflowError("preflight must be a boolean")
     database = Path(database).resolve()
     if not database.is_file():
         raise WorkflowError(f"journal does not exist: {database}")
-    with run_lock(database, run_id), Journal(database) as journal:
-        run = journal.get_run(run_id)
-        if run["status"] == "cancelled":
-            return inspect_run(journal, run_id)
-        if run["cancel_requested"]:
-            journal.recover_interrupted(run_id)
-            journal.acknowledge_cancel(run_id)
-            return inspect_run(journal, run_id)
-        workflow, root = load_run_definition(run)
-        return _execute(journal, run_id, workflow, root, jobs=jobs)
+    with run_lock(database, run_id):
+        if preflight:
+            _check_resume_preflight(database, run_id)
+        with Journal(database) as journal:
+            run = journal.get_run(run_id)
+            if run["status"] == "cancelled":
+                return inspect_run(journal, run_id)
+            if run["cancel_requested"]:
+                journal.recover_interrupted(run_id)
+                journal.acknowledge_cancel(run_id)
+                return inspect_run(journal, run_id)
+            workflow, root = load_run_definition(run)
+            return _execute(journal, run_id, workflow, root, jobs=jobs)
 
 
 def cancel_run(database: Path | str, run_id: str) -> dict:

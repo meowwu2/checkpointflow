@@ -202,6 +202,17 @@ python -m checkpointflow preflight demo --db .local/demo/journal.sqlite
 差异或单项无法验证时退出 1，数据库或检查点错误退出 2。文件系统观察发生在读取数据库快照之后。
 报告用于在单独调用 `resume` 前查看历史证据，恢复仍遵循既有检查点和重试规则。
 
+也可以在继续运行时显式启用文件准入：
+
+```sh
+python -m checkpointflow resume demo --db .local/demo/journal.sqlite --preflight
+```
+
+运行锁内的预检通过后，程序才可写打开日志并恢复步骤。已观测的差异或不可验证条目会拒绝本次恢复，
+标准错误 JSON 中的 `preflight` 保存完整报告，退出码为 1。拒绝时保留旧日志版本、检查点和尝试预算。
+未观测输入是信息项，零条历史证据也允许继续。策略比较每条历史指纹，后续合法覆盖也可能导致拒绝。
+已成功或取消的运行沿用原流程，探测期间到达的取消请求优先处理。文件在检查后仍可能变化。
+
 ## 日志一致性备份
 
 先准备一个已有的私有备份目录（例如 `.local/backups`），再执行：
@@ -293,7 +304,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
-| `1` | `run` / `resume` 步骤失败，或 `check` / `preflight` 发现文件差异或无法验证。详情见 JSON 结果 |
+| `1` | `run` / `resume` 步骤失败、显式恢复预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证。详情见 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 | `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
@@ -330,6 +341,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [受限并行波次与日志所有权](docs/design/0012-bounded-parallel-waves.md)
 - [可复现规模与端到端验收](docs/design/0013-reproducible-scale-acceptance.md)
 - [恢复前的文件证据报告](docs/design/0014-read-only-recovery-preflight.md)
+- [可选的恢复文件准入](docs/design/0015-optional-resume-admission.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
