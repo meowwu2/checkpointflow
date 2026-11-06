@@ -145,8 +145,13 @@ python -m checkpointflow events retry-demo --db .local/retry/journal.sqlite
 
 该示例在一次 `run` 中完成，`gate` 尝试两次，成功的 `prepare` 只执行一次。
 `max_attempts` 是整个运行中该任务已开始的总次数（1—100），包含首次、中断及恢复尝试；
-不会因为再次 `resume` 而刷新。`delay_seconds` 是固定等待秒数（0—60，默认 0）。
+不会因为再次 `resume` 而刷新。`delay_seconds` 是基础等待秒数（0—60，默认 0），缺省策略采用固定等待。
 达到上限时运行失败，重复恢复不再执行该任务；成功任务仍然保留。
+
+可选的 `"backoff": {"factor": 2, "max_delay_seconds": 10}` 放在 `retry` 内，将等待变为有上限的指数退避。
+因子为 2—10，上限为 0—60 秒且至少等于基础等待。基础等待 2 秒时，尝试 1—4 失败后分别等待 2、4、8、10 秒。
+次数使用生命周期尝试编号，包含中断后的进展；已提交的截止时间在恢复时继续生效，等待事件记录本次实际延时。
+`examples/backoff.json` 提供可离线运行的定义，其 `fail_once` 示例在第一次等待后成功。
 
 只有显式暂时错误和 OS 的 `EAGAIN` / `EBUSY` / `EINTR` / `ETIMEDOUT` 自动重试。
 缺失文件、权限、磁盘满、路径校验、内容冲突及一般程序异常立即失败。
@@ -295,7 +300,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 - 操作路径限制在工作目录内，日志必须放在工作目录之外；每个独立运行使用独立工作目录，避免其他运行或程序覆盖产物。
 
 当前信任本地工作流及日志文件，不提供运行恶意代码的安全沙箱。
-网络文件系统、分布式调度、指数退避、取消撤销、任意版本迁移和恢复前强制预检尚未实现。
+网络文件系统、分布式调度、取消撤销及任意版本迁移仍在后续范围。
 
 ## 命令与退出码
 
@@ -342,6 +347,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [可复现规模与端到端验收](docs/design/0013-reproducible-scale-acceptance.md)
 - [恢复前的文件证据报告](docs/design/0014-read-only-recovery-preflight.md)
 - [可选的恢复文件准入](docs/design/0015-optional-resume-admission.md)
+- [有界指数退避与持久化等待](docs/design/0016-bounded-exponential-backoff.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

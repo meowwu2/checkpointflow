@@ -7,6 +7,7 @@ import time
 from .journal import Journal
 from .model import WorkflowError
 from .planner import plan
+from .retry import retry_delay
 from .snapshot import load_run_definition
 
 
@@ -89,6 +90,9 @@ def diagnose_run(database: Path | str, run_id: str, *, now: float | None = None)
         remaining = None if cap is None else max(0, cap - state["attempts"])
         deadline = state["retry_not_before"]
         wait = 0.0 if deadline is None else max(0.0, deadline - evaluated_at)
+        expected_delay = None if task.retry is None else task.retry.delay_seconds
+        if task.retry is not None and task.retry.backoff is not None and deadline is not None:
+            expected_delay = retry_delay(task.retry, state["attempts"])
         if status == "succeeded":
             reason = "completed"
         elif run["status"] == "cancelled":
@@ -101,7 +105,7 @@ def diagnose_run(database: Path | str, run_id: str, *, now: float | None = None)
             reason = "retry_exhausted"
         elif blocked_by:
             reason = "dependencies"
-        elif task.retry is not None and wait > task.retry.delay_seconds + 1.0:
+        elif expected_delay is not None and wait > expected_delay + 1.0:
             reason = "retry_clock_anomaly"
         elif wait > 0:
             reason = "retry_wait"

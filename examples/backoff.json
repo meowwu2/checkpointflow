@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "bounded-backoff",
+  "tasks": [
+    {
+      "id": "prepare",
+      "op": "write_json",
+      "params": {"path": "input.json", "data": {"value": 42}}
+    },
+    {
+      "id": "gate",
+      "op": "fail_once",
+      "needs": ["prepare"],
+      "retry": {
+        "max_attempts": 5,
+        "delay_seconds": 0.1,
+        "backoff": {"factor": 2, "max_delay_seconds": 1}
+      }
+    },
+    {
+      "id": "report",
+      "op": "collect",
+      "needs": ["prepare", "gate"],
+      "params": {"path": "report.json"}
+    }
+  ]
+}

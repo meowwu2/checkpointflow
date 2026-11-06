@@ -16,11 +16,20 @@ class WorkflowError(ValueError):
 
 
 @dataclass(frozen=True)
+class BackoffPolicy:
+    """An explicit exponential factor and maximum retry delay."""
+
+    factor: float
+    max_delay_seconds: float
+
+
+@dataclass(frozen=True)
 class RetryPolicy:
-    """An opt-in lifetime attempt cap and fixed delay between retry attempts."""
+    """An opt-in lifetime attempt cap and bounded delay between attempts."""
 
     max_attempts: int = 1
     delay_seconds: float = 0.0
+    backoff: BackoffPolicy | None = None
 
 
 @dataclass(frozen=True)
@@ -93,7 +102,7 @@ def _json_value(value: object, location: str, ancestors: set[int]) -> Any:
 def _parse_retry(value: object, location: str) -> RetryPolicy:
     if not isinstance(value, dict):
         raise WorkflowError(f"{location}: expected a retry policy object")
-    _check_keys(value, {"max_attempts", "delay_seconds"}, location)
+    _check_keys(value, {"max_attempts", "delay_seconds", "backoff"}, location)
     max_attempts = value.get("max_attempts")
     if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
         raise WorkflowError(f"{location}.max_attempts: expected an integer from 1 to 100")
@@ -104,8 +113,25 @@ def _parse_retry(value: object, location: str) -> RetryPolicy:
         or not math.isfinite(delay)
     ):
         raise WorkflowError(f"{location}.delay_seconds: expected a finite number from 0 to 60")
+    backoff = None
+    if "backoff" in value:
+        raw_backoff = value["backoff"]
+        backoff_location = f"{location}.backoff"
+        if not isinstance(raw_backoff, dict):
+            raise WorkflowError(f"{backoff_location}: expected a backoff policy object")
+        _check_keys(raw_backoff, {"factor", "max_delay_seconds"}, backoff_location)
+        factor = raw_backoff.get("factor")
+        if type(factor) not in (int, float) or not 2 <= factor <= 10 or not math.isfinite(factor):
+            raise WorkflowError(f"{backoff_location}.factor: expected a finite number from 2 to 10")
+        maximum = raw_backoff.get("max_delay_seconds")
+        if (type(maximum) not in (int, float) or not 0 <= maximum <= 60
+                or not math.isfinite(maximum)):
+            raise WorkflowError(f"{backoff_location}.max_delay_seconds: expected a finite number from 0 to 60")
+        if maximum < delay:
+            raise WorkflowError(f"{backoff_location}.max_delay_seconds: must be at least delay_seconds")
+        backoff = BackoffPolicy(float(factor), float(maximum) if maximum else 0.0)
     # Zero has one representation, including integer and negative floating zero.
-    return RetryPolicy(max_attempts, float(delay) if delay else 0.0)
+    return RetryPolicy(max_attempts, float(delay) if delay else 0.0, backoff)
 
 
 def parse_workflow(data: object) -> Workflow:
@@ -230,6 +256,13 @@ def _workflow_data(workflow: Workflow) -> dict[str, Any]:
                 "max_attempts": task.retry.max_attempts,
                 "delay_seconds": task.retry.delay_seconds,
             }
+            if task.retry.backoff is not None:
+                if not isinstance(task.retry.backoff, BackoffPolicy):
+                    raise WorkflowError(f"task {task.id!r}.retry.backoff: expected a BackoffPolicy instance")
+                task_data["retry"]["backoff"] = {
+                    "factor": task.retry.backoff.factor,
+                    "max_delay_seconds": task.retry.backoff.max_delay_seconds,
+                }
         tasks.append(task_data)
     return {"version": workflow.version, "name": workflow.name, "tasks": tasks}
 

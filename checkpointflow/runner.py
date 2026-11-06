@@ -13,7 +13,7 @@ from .locking import run_lock
 from .model import Task, Workflow, WorkflowError, canonical_json, workflow_digest
 from .operations import execute_operation, validate_operation
 from .planner import plan
-from .retry import is_retryable
+from .retry import is_retryable, retry_delay
 from .snapshot import load_run_definition
 
 
@@ -66,19 +66,23 @@ def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:
         return
     if task.retry is None:
         raise WorkflowError(f"task {task.id!r}: stored retry deadline has no retry policy")
+    expected_delay = task.retry.delay_seconds
+    if task.retry.backoff is not None:
+        failed_attempt = journal.task_states(run_id)[task.id]["attempts"]
+        expected_delay = retry_delay(task.retry, failed_attempt)
     started = time.monotonic()
     while True:
         journal.raise_if_cancelled(run_id)
         remaining = deadline - _retry_now()
         if remaining <= 0:
             return
-        wait_budget = task.retry.delay_seconds + 1.0 - (time.monotonic() - started)
+        wait_budget = expected_delay + 1.0 - (time.monotonic() - started)
         if wait_budget <= 0:
             raise WorkflowError(f"task {task.id!r}: retry clock did not reach the stored deadline")
-        # A fixed policy never schedules more than its delay into the future.
+        # A policy never schedules more than this attempt's delay into the future.
         # Allow small clock adjustments, but never silently shorten a deadline
         # or wait without a bound after a large clock rollback/corrupt value.
-        if remaining > task.retry.delay_seconds + 1.0:
+        if remaining > expected_delay + 1.0:
             raise WorkflowError(
                 f"task {task.id!r}: retry deadline exceeds configured delay; "
                 "check the system clock and journal"
@@ -147,10 +151,11 @@ def _execute_active(journal: Journal, run_id: str, workflow: Workflow, root: Pat
                     if attempt >= policy.max_attempts:
                         journal.exhaust_task(run_id, task.id, max_attempts=policy.max_attempts)
                     elif is_retryable(exc):
+                        delay = retry_delay(policy, attempt)
                         journal.schedule_retry(
                             run_id, task.id, max_attempts=policy.max_attempts,
-                            delay_seconds=policy.delay_seconds, error_type=type(exc).__name__,
-                            not_before=_retry_now() + policy.delay_seconds,
+                            delay_seconds=delay, error_type=type(exc).__name__,
+                            not_before=_retry_now() + delay,
                         )
                         continue
                 journal.finish_run(run_id, "failed")

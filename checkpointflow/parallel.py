@@ -8,7 +8,7 @@ from typing import Callable
 
 from .journal import Journal, RunCancellationRequested
 from .model import Task, WorkflowError
-from .retry import is_retryable
+from .retry import is_retryable, retry_delay
 
 
 @dataclass
@@ -145,10 +145,11 @@ def execute_parallel(
                             journal.exhaust_task(run_id, claim.task.id,
                                                  max_attempts=policy.max_attempts)
                         elif is_retryable(error):
+                            delay = retry_delay(policy, claim.attempt)
                             journal.schedule_retry(
                                 run_id, claim.task.id, max_attempts=policy.max_attempts,
-                                delay_seconds=policy.delay_seconds, error_type=type(error).__name__,
-                                not_before=retry_now() + policy.delay_seconds,
+                                delay_seconds=delay, error_type=type(error).__name__,
+                                not_before=retry_now() + delay,
                             )
                             continue
                     failed = True
