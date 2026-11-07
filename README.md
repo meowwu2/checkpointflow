@@ -176,6 +176,24 @@ python -m checkpointflow inspect demo --db .local/demo/journal.sqlite
 重复取消无新事件；成功运行的取消是无变化操作。取消后的 `resume` 返回终态，不再执行；需要重做时显式新建运行。
 `cancel` 接受请求或无变化退出 0；`run` / `resume` 遇到取消退出 130；查询已取消运行仍正常退出 0。
 
+## 从取消检查点创建新身份
+
+```sh
+python -m checkpointflow fork demo --run-id demo-next --db .local/demo/journal.sqlite
+python -m checkpointflow resume demo-next --db .local/demo/journal.sqlite --preflight
+```
+
+`fork` 要求源已确认取消，并强制核对已记录的成功输入和产物。新身份沿用同一日志、固定定义和工作目录，
+复用成功检查点，继承所有累计尝试次数，其余步骤转为 pending。耗尽预算仍然有效，随后显式恢复目标即可继续。
+每个源在同一日志内只允许一个子运行，子运行取消后可继续派生，形成预算连续的链。
+
+返回值中的 `fork` 标明来源和继承政策，目标事件 `run_forked` 保存复用任务及继承计数。
+目标的检查点计数与诊断计数包含继承预算，`attempts` 只列出本地实际开始的尝试，来源历史仍在源运行中。
+创建成功退出 0，文件证据拒绝时标准错误含完整 `preflight` 报告并退出 1，身份或日志错误退出 2。
+
+源导出及其原终态保留。文件证据在创建时核对，之后文件仍可能变化，恢复目标时可以再选择 `--preflight`。
+其他独立运行与备份副本仍需避免同时写入相同工作目录。
+
 ## 检查已发布的文件
 
 ```sh
@@ -309,7 +327,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
-| `1` | `run` / `resume` 步骤失败、显式恢复预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证。详情见 JSON 结果 |
+| `1` | `run` / `resume` 步骤失败、恢复或派生预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证。详情见 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 | `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
@@ -348,6 +366,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [恢复前的文件证据报告](docs/design/0014-read-only-recovery-preflight.md)
 - [可选的恢复文件准入](docs/design/0015-optional-resume-admission.md)
 - [有界指数退避与持久化等待](docs/design/0016-bounded-exponential-backoff.md)
+- [取消后的显式派生与预算继承](docs/design/0017-cancelled-run-forks.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

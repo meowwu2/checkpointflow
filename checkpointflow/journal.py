@@ -385,6 +385,81 @@ class Journal:
             )
             self._event(connection, run_id, "run_created", payload={"digest": workflow_digest})
 
+    def fork_cancelled_run(self, source_run_id: str, target_run_id: str) -> None:
+        """Create one evidence-reusing child while inheriting lifetime attempts.
+
+        The caller holds both run locks and has checked pinned identity and
+        current file evidence. The transaction rechecks terminal source state
+        and single-child lineage before copying checkpoints atomically.
+        """
+        if any(not isinstance(value, str) or not value
+               for value in (source_run_id, target_run_id)):
+            raise JournalError("Source and target run ids must be nonempty strings")
+        if source_run_id == target_run_id:
+            raise JournalError("Fork target must differ from its source")
+        with self._transaction() as connection:
+            source = self._run(connection, source_run_id)
+            if source["status"] != "cancelled" or self._cancel_requested(source):
+                raise JournalError("Fork source must be a confirmed cancelled run")
+            if connection.execute("SELECT 1 FROM runs WHERE id = ?", (target_run_id,)).fetchone():
+                raise JournalError(f"Run already exists: {target_run_id}")
+            # Existing events provide lineage without changing the schema.
+            # The write reservation serializes this scan with child creation.
+            for event in connection.execute(
+                "SELECT payload_json FROM events WHERE kind = 'run_forked' ORDER BY seq"
+            ):
+                payload = _decode_json(event["payload_json"])
+                required = {"format_version", "source_run_id", "attempt_policy",
+                            "reused_tasks", "inherited_attempts"}
+                if not isinstance(payload, dict) or set(payload) != required:
+                    raise JournalError("Invalid fork provenance in journal")
+                reused = payload["reused_tasks"]
+                inherited = payload["inherited_attempts"]
+                if (type(payload["format_version"]) is not int or payload["format_version"] != 1
+                        or not isinstance(payload["source_run_id"], str) or not payload["source_run_id"]
+                        or payload["attempt_policy"] != "inherit"
+                        or not isinstance(reused, list)
+                        or any(not isinstance(task_id, str) or not task_id for task_id in reused)
+                        or len(reused) != len(set(reused))
+                        or not isinstance(inherited, dict)
+                        or any(not isinstance(task_id, str) or not task_id
+                               or type(attempts) is not int or attempts < 0
+                               for task_id, attempts in inherited.items())
+                        or not set(reused) <= set(inherited)):
+                    raise JournalError("Invalid fork provenance in journal")
+                if payload["source_run_id"] == source_run_id:
+                    raise JournalError(f"Run already has a fork child: {source_run_id}")
+            rows = connection.execute(
+                "SELECT * FROM tasks WHERE run_id = ? ORDER BY position", (source_run_id,)
+            ).fetchall()
+            for position, row in enumerate(rows):
+                if (row["position"] != position or row["status"] not in ("pending", "failed", "succeeded")
+                        or type(row["attempts"]) is not int or row["attempts"] < 0
+                        or row["retry_not_before"] is not None
+                        or (row["status"] in ("failed", "succeeded") and row["attempts"] < 1)
+                        or (row["status"] == "succeeded" and row["error"] is not None)):
+                    raise JournalError("Invalid cancelled source checkpoints")
+                if row["status"] == "succeeded":
+                    _decode_json(row["result_json"])
+            connection.execute(
+                "INSERT INTO runs (id, workflow_digest, workflow_json, status) VALUES (?, ?, ?, 'running')",
+                (target_run_id, source["workflow_digest"], source["workflow_json"]),
+            )
+            connection.executemany(
+                "INSERT INTO tasks (run_id, task_id, position, status, attempts, result_json, error, "
+                "retry_not_before) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)",
+                ((target_run_id, row["task_id"], row["position"],
+                  "succeeded" if row["status"] == "succeeded" else "pending", row["attempts"],
+                  row["result_json"] if row["status"] == "succeeded" else None) for row in rows),
+            )
+            self._event(connection, target_run_id, "run_created",
+                        payload={"digest": source["workflow_digest"]})
+            self._event(connection, target_run_id, "run_forked", payload={
+                "format_version": 1, "source_run_id": source_run_id, "attempt_policy": "inherit",
+                "reused_tasks": sorted(row["task_id"] for row in rows if row["status"] == "succeeded"),
+                "inherited_attempts": {row["task_id"]: row["attempts"] for row in rows},
+            })
+
     def get_run(self, run_id: str) -> dict:
         """Return the immutable workflow identity and current run status."""
         try:

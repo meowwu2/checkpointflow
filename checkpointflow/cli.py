@@ -10,6 +10,7 @@ from .attempts import report_attempts
 from .backup import backup_journal
 from .diagnostics import diagnose_run
 from .exporting import export_run
+from .forking import ForkPreflightError, fork_cancelled_run
 from .integrity import check_run, preflight_run
 from .journal import Journal, JournalError
 from .locking import RunLockedError
@@ -34,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
     backup = commands.add_parser("backup", help="create a consistent standalone copy of the whole journal")
     backup.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
     backup.add_argument("--output", type=Path, required=True)
+    forking = commands.add_parser("fork", help="create a new run from verified cancelled checkpoints")
+    forking.add_argument("source_run_id")
+    forking.add_argument("--run-id", required=True, help="new run identity; attempts are inherited")
+    forking.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
     for name, help_text in (
         ("resume", "continue a stored run after failure or interruption"),
         ("cancel", "request durable cancellation at a safe execution boundary"),
@@ -78,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
                 result["jobs"] = args.jobs
         elif args.command == "run":
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)
+        elif args.command == "fork":
+            result = fork_cancelled_run(args.db, args.source_run_id, args.run_id)
         elif args.command == "resume":
             result = resume_run(args.db, args.run_id, jobs=args.jobs, preflight=args.preflight)
         elif args.command == "cancel":
@@ -114,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
-    except ResumePreflightError as exc:
+    except (ResumePreflightError, ForkPreflightError) as exc:
         print(json.dumps({"error": str(exc), "type": type(exc).__name__, "preflight": exc.report},
                          ensure_ascii=True, allow_nan=False), file=sys.stderr)
         return 1
