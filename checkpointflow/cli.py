@@ -13,6 +13,7 @@ from .exporting import export_run
 from .forking import ForkPreflightError, fork_cancelled_run
 from .integrity import check_run, preflight_run
 from .journal import Journal, JournalError
+from .lineage import lineage_run
 from .locking import RunLockedError
 from .model import WorkflowError, load_workflow, workflow_digest
 from .runner import ResumePreflightError, cancel_run, inspect_run, resume_run, run_workflow, validate_workflow
@@ -45,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         ("inspect", "show persisted task states"),
         ("diagnose", "explain persisted task blockers and retry budgets"),
         ("attempts", "show a bounded history of attempts for one task"),
+        ("lineage", "audit inherited and local attempt budgets along a bounded ancestry"),
         ("events", "show the execution journal in sequence order"),
         ("check", "verify recorded output artifacts without changing the run"),
         ("preflight", "compare recorded input and output fingerprints without resuming the run"),
@@ -61,6 +63,14 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--limit", type=int, help="return a bounded page of 1-1000 events")
             command.add_argument("--after", type=int, help="read events after this global sequence (requires --limit)")
             command.add_argument("--through", type=int, help="keep the first page's sequence ceiling (requires --limit)")
+        elif name == "lineage":
+            command.description = (
+                "Read a single read-only snapshot without run locks, task results, file access or migration. "
+                "The limit bounds ancestor nodes, not whole-history SQL scans or payload bytes."
+            )
+            command.add_argument("--limit", type=int, default=20,
+                                 help="return 1-100 ancestry nodes (default: 20)")
+            command.add_argument("--task", help="include inherited and local budget details for one task")
         elif name == "attempts":
             command.add_argument("--task", required=True, help="task identifier within the run")
             command.add_argument("--limit", type=int, default=100, help="return 1-1000 attempts (default: 100)")
@@ -95,6 +105,8 @@ def main(argv: list[str] | None = None) -> int:
             result = preflight_run(args.db, args.run_id)
         elif args.command == "diagnose":
             result = diagnose_run(args.db, args.run_id)
+        elif args.command == "lineage":
+            result = lineage_run(args.db, args.run_id, limit=args.limit, task_id=args.task)
         elif args.command == "attempts":
             result = report_attempts(args.db, args.run_id, args.task,
                                      limit=args.limit, after=args.after, through=args.through)
@@ -116,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     result = {"run_id": args.run_id, "events": journal.events(args.run_id)}
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
-        if args.command in ("check", "preflight"):
+        if args.command in ("check", "preflight", "lineage"):
             return 0 if result["ok"] else 1
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130

@@ -133,6 +133,22 @@ page 中有后页时，将 next_after 作为 `--after`，并同时携带首次�
 游标仅用于同一日志及任务，限制返回尝试数，不限制载荷字节数或全部 SQL 扫描量。
 命令只读、无需执行锁，不要求原始定义或工作目录存在；完整原始决策仍通过 `events` 查询。
 
+## 派生谱系与预算
+
+```sh
+python -m checkpointflow lineage child --db .local/demo/journal.sqlite --task gate --limit 20
+```
+
+从指定身份向源回溯，显示直接子身份和每个运行的预算摘要。`--task` 可选，给出该步骤的细节。
+`attempts` 是检查点累计次数，`inherited_attempts` 来自创建时的来源记录，`local_starts` 只统计当前身份的真实开始事件。
+逐任务核对累计次数等于继承加本地次数；不一致时报告 `ok: false` 并退出 1，不补造执行历史。
+
+`--limit` 默认 20、范围 1—100。`ancestry.complete: false` 表示未走到根，
+可从 `next_source_run_id` 发起另一次查询；每次使用独立快照。截断本身不导致退出 1。
+读取同一只读快照中的元数据、计数与派生事件，不加载定义、任务结果、普通事件载荷或文件，不取得运行锁或升级旧库。
+限制返回节点数，不限制任务数量、载荷字节或全部 SQL 扫描量；定位子身份仍扫描全日志的派生事件。
+结构损坏、重复关系、可见循环和非法参数退出 2。详情见[谱系与预算设计](docs/design/0018-lineage-budget-audit.md)。
+
 ## 有界自动重试
 
 任务可以增加 `"retry": {"max_attempts": 3, "delay_seconds": 0.1}`，
@@ -327,7 +343,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
-| `1` | `run` / `resume` 步骤失败、恢复或派生预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证。详情见 JSON 结果 |
+| `1` | `run` / `resume` 步骤失败、恢复或派生预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证，或 `lineage` 预算不一致。详情见 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 | `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
@@ -367,6 +383,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [可选的恢复文件准入](docs/design/0015-optional-resume-admission.md)
 - [有界指数退避与持久化等待](docs/design/0016-bounded-exponential-backoff.md)
 - [取消后的显式派生与预算继承](docs/design/0017-cancelled-run-forks.md)
+- [只读谱系与累计预算审计](docs/design/0018-lineage-budget-audit.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

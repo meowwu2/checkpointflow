@@ -81,6 +81,30 @@ def _decode_json(value: str) -> object:
         raise JournalError(f"Invalid JSON in journal: {exc}") from exc
 
 
+def _decode_fork_provenance(value: str) -> dict:
+    """Decode the exact version-one fork record shared by creation and reads."""
+    payload = _decode_json(value)
+    required = {"format_version", "source_run_id", "attempt_policy",
+                "reused_tasks", "inherited_attempts"}
+    if not isinstance(payload, dict) or set(payload) != required:
+        raise JournalError("Invalid fork provenance in journal")
+    reused = payload["reused_tasks"]
+    inherited = payload["inherited_attempts"]
+    if (type(payload["format_version"]) is not int or payload["format_version"] != 1
+            or not isinstance(payload["source_run_id"], str) or not payload["source_run_id"]
+            or payload["attempt_policy"] != "inherit"
+            or not isinstance(reused, list)
+            or any(not isinstance(task_id, str) or not task_id for task_id in reused)
+            or len(reused) != len(set(reused))
+            or not isinstance(inherited, dict)
+            or any(not isinstance(task_id, str) or not task_id
+                   or type(attempts) is not int or attempts < 0
+                   for task_id, attempts in inherited.items())
+            or not set(reused) <= set(inherited)):
+        raise JournalError("Invalid fork provenance in journal")
+    return payload
+
+
 def _reject_json_constant(value: str) -> None:
     raise ValueError(f"Non-finite JSON number: {value}")
 
@@ -408,25 +432,7 @@ class Journal:
             for event in connection.execute(
                 "SELECT payload_json FROM events WHERE kind = 'run_forked' ORDER BY seq"
             ):
-                payload = _decode_json(event["payload_json"])
-                required = {"format_version", "source_run_id", "attempt_policy",
-                            "reused_tasks", "inherited_attempts"}
-                if not isinstance(payload, dict) or set(payload) != required:
-                    raise JournalError("Invalid fork provenance in journal")
-                reused = payload["reused_tasks"]
-                inherited = payload["inherited_attempts"]
-                if (type(payload["format_version"]) is not int or payload["format_version"] != 1
-                        or not isinstance(payload["source_run_id"], str) or not payload["source_run_id"]
-                        or payload["attempt_policy"] != "inherit"
-                        or not isinstance(reused, list)
-                        or any(not isinstance(task_id, str) or not task_id for task_id in reused)
-                        or len(reused) != len(set(reused))
-                        or not isinstance(inherited, dict)
-                        or any(not isinstance(task_id, str) or not task_id
-                               or type(attempts) is not int or attempts < 0
-                               for task_id, attempts in inherited.items())
-                        or not set(reused) <= set(inherited)):
-                    raise JournalError("Invalid fork provenance in journal")
+                payload = _decode_fork_provenance(event["payload_json"])
                 if payload["source_run_id"] == source_run_id:
                     raise JournalError(f"Run already has a fork child: {source_run_id}")
             rows = connection.execute(
@@ -543,6 +549,119 @@ class Journal:
             }
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read task states for {run_id!r}: {exc}") from exc
+
+    def read_lineage_snapshot(self, run_id: str, *, limit: int = 20) -> dict:
+        """Read bounded ancestry and lifetime/local attempt evidence atomically.
+
+        Only identity, checkpoint counters, start aggregates and fork payloads
+        are selected. No saved workflow, task result or ordinary event payload
+        is loaded. The node limit bounds returned ancestry, not task counts,
+        bytes or SQL work: finding children streams every fork event and may
+        scan the entire journal's event history. Later pages are independent
+        snapshots, and cursors do not authenticate a different journal.
+        """
+        if not isinstance(run_id, str) or not run_id:
+            raise JournalError("Lineage run id must be a nonempty string")
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise JournalError("Lineage limit must be an integer from 1 to 100")
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read lineage snapshot during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                self.validate_schema()
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                cancel_column = "cancel_requested" if version >= 3 else "0 AS cancel_requested"
+                nodes = []
+                visited = set()
+                source_id = run_id
+                while source_id is not None and len(nodes) < limit:
+                    if source_id in visited:
+                        raise JournalError("Cycle in fork lineage")
+                    visited.add(source_id)
+                    row = connection.execute(
+                        "SELECT id, workflow_digest, status, " + cancel_column
+                        + " FROM runs WHERE id = ?", (source_id,),
+                    ).fetchone()
+                    if row is None:
+                        raise JournalError(f"Unknown run in fork lineage: {source_id}")
+                    run = {"id": row["id"], "digest": row["workflow_digest"],
+                           "status": row["status"], "cancel_requested": self._cancel_requested(row)}
+                    tasks = {
+                        task["task_id"]: {"status": task["status"], "attempts": task["attempts"]}
+                        for task in connection.execute(
+                            "SELECT task_id, status, attempts FROM tasks WHERE run_id = ? ORDER BY position",
+                            (source_id,),
+                        )
+                    }
+                    starts = {
+                        start["task_id"]: start["started"]
+                        for start in connection.execute(
+                            "SELECT task_id, COUNT(*) AS started FROM events "
+                            "WHERE run_id = ? AND kind = 'task_started' GROUP BY task_id", (source_id,),
+                        )
+                    }
+                    parents = connection.execute(
+                        "SELECT seq, task_id, payload_json FROM events "
+                        "WHERE run_id = ? AND kind = 'run_forked' ORDER BY seq LIMIT 2", (source_id,),
+                    ).fetchall()
+                    if len(parents) > 1:
+                        raise JournalError(f"Multiple fork parents for run: {source_id}")
+                    fork = None
+                    if parents:
+                        parent = parents[0]
+                        if parent["task_id"] is not None:
+                            raise JournalError("Fork provenance must be a run event")
+                        payload = _decode_fork_provenance(parent["payload_json"])
+                        fork = {"seq": parent["seq"], "payload": payload}
+                        next_source_id = payload["source_run_id"]
+                        if next_source_id in visited:
+                            raise JournalError("Cycle in fork lineage")
+                    else:
+                        next_source_id = None
+                    nodes.append({"run": run, "tasks": tasks, "starts": starts,
+                                  "fork": fork, "child_run_id": None})
+                    source_id = next_source_id
+
+                selected = {node["run"]["id"]: node for node in nodes}
+                # No source column/index exists in v1-v3. Stream the fork-only
+                # projection rather than retaining all events or their payloads.
+                for event in connection.execute(
+                    "SELECT seq, run_id, task_id, payload_json FROM events "
+                    "WHERE kind = 'run_forked' ORDER BY seq"
+                ):
+                    payload = _decode_fork_provenance(event["payload_json"])
+                    source = payload["source_run_id"]
+                    if source not in selected:
+                        continue
+                    if event["task_id"] is not None:
+                        raise JournalError("Fork provenance must be a run event")
+                    child = event["run_id"]
+                    if child == source:
+                        raise JournalError("Cycle in fork lineage")
+                    if selected[source]["child_run_id"] is not None:
+                        raise JournalError(f"Multiple fork children for run: {source}")
+                    if connection.execute("SELECT 1 FROM runs WHERE id = ?", (child,)).fetchone() is None:
+                        raise JournalError(f"Unknown fork child: {child}")
+                    # A child may have another parent outside returned ancestry.
+                    # Check the child's whole incoming edge set, still at most 2.
+                    parents = connection.execute(
+                        "SELECT seq FROM events WHERE run_id = ? AND kind = 'run_forked' "
+                        "ORDER BY seq LIMIT 2", (child,),
+                    ).fetchall()
+                    if len(parents) != 1 or parents[0]["seq"] != event["seq"]:
+                        raise JournalError(f"Multiple fork parents for run: {child}")
+                    selected[source]["child_run_id"] = child
+                snapshot = {"run_id": run_id, "nodes": nodes, "limit": limit,
+                            "complete": source_id is None, "next_source_run_id": source_id}
+                connection.commit()
+                return snapshot
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read lineage snapshot for {run_id!r}: {exc}") from exc
 
     def read_diagnostic_snapshot(self, run_id: str) -> tuple[dict, dict]:
         """Read persisted execution conditions without loading results or history.
