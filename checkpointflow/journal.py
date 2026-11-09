@@ -492,6 +492,78 @@ class Journal:
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot list journal runs: {exc}") from exc
 
+    def read_run_page(
+        self, *, limit: int = 100, after: str | None = None, status: str | None = None,
+    ) -> dict:
+        """Read bounded run metadata from one independent committed snapshot.
+
+        Identifiers use SQLite BINARY ordering, with an exclusive optional
+        boundary that need not name an existing run. Later calls use fresh
+        snapshots: new identities at or below the cursor and changing status
+        filters do not form a fixed universe or append-only history prefix.
+        The limit bounds selected rows, not metadata bytes or scan work; sparse
+        status filters can scan many identities. No definitions, checkpoints,
+        events, artifacts or execution locks are read, and no schema is changed.
+        """
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise JournalError("Run page limit must be an integer from 1 to 1000")
+        if after is not None:
+            if not isinstance(after, str) or not after:
+                raise JournalError("Run page after must be a nonempty UTF-8 string")
+            try:
+                after.encode("utf-8")
+            except UnicodeError as exc:
+                raise JournalError("Run page after must be a nonempty UTF-8 string") from exc
+        statuses = ("running", "succeeded", "failed", "cancelled")
+        if status is not None and (not isinstance(status, str) or status not in statuses):
+            raise JournalError("Run page status must be running, succeeded, failed or cancelled")
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read run page during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                self.validate_schema()
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                cancel_column = "cancel_requested" if version >= 3 else "0 AS cancel_requested"
+                conditions, parameters = [], []
+                if after is not None:
+                    conditions.append("id COLLATE BINARY > ?")
+                    parameters.append(after)
+                if status is not None:
+                    conditions.append("status = ?")
+                    parameters.append(status)
+                where = " WHERE " + " AND ".join(conditions) if conditions else ""
+                rows = connection.execute(
+                    "SELECT id, workflow_digest, status, " + cancel_column + " FROM runs"
+                    + where + " ORDER BY id COLLATE BINARY ASC LIMIT ?",
+                    (*parameters, limit + 1),
+                ).fetchall()
+                has_more = len(rows) > limit
+                runs = []
+                for row in rows[:limit]:
+                    if not isinstance(row["id"], str) or not row["id"]:
+                        raise JournalError("Invalid run identity in journal")
+                    if not isinstance(row["workflow_digest"], str) or not row["workflow_digest"]:
+                        raise JournalError("Invalid run digest in journal")
+                    if row["status"] not in statuses:
+                        raise JournalError("Invalid run status in journal")
+                    runs.append({"run_id": row["id"], "digest": row["workflow_digest"],
+                                 "status": row["status"],
+                                 "cancel_requested": self._cancel_requested(row)})
+                page = {"runs": runs, "page": {
+                    "limit": limit, "after": after, "status": status,
+                    "next_after": runs[-1]["run_id"] if has_more else None,
+                    "has_more": has_more,
+                }}
+                connection.commit()
+                return page
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read run page: {exc}") from exc
+
     def validate_schema(self) -> None:
         """Reject incomplete or incompatible supported journal structures.
 

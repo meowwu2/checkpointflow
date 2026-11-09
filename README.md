@@ -68,6 +68,23 @@ plan、run、resume 的 `--jobs` 范围为 1—32，默认 1 保持串行。
 主线程嵌入调用若安装了自定义 SIGINT 处理器，当前并行模式会在领取前拒绝；CLI 的默认处理器受支持。
 并行仍可能重复未确认的副作用，保持至少执行一次语义，不保证固定完成顺序或性能提升。
 
+## 查找运行身份
+
+```sh
+python -m checkpointflow runs --db .local/demo/journal.sqlite --status failed --limit 20
+```
+
+目录只返回运行 ID、保存的指纹、状态及取消请求。失败或取消记录、空页都正常退出 0。
+得到身份后可继续使用 `diagnose`、`attempts` 或 `lineage`；保存的 running 不表示进程仍然存活。
+按 ID 的 SQLite BINARY 顺序排列，不按创建时间排序。`--status` 可选，支持 running、succeeded、failed、cancelled。
+`--limit` 默认 100、范围 1—1000；有后页时把 `page.next_after` 传给 `--after`，保持同一状态筛选。
+
+每页是独立只读快照。翻页期间新插入且 ID 小于等于游标的记录会被跳过，较大 ID 可进入后页；
+状态变化也可能让记录进入或离开筛选，不保证固定全库目录。更换筛选应从头开始。
+查询不读取工作流定义、任务、事件、结果或产物，不取运行锁或升级旧库。
+返回行数有界，不保证元数据字节数或全部 SQL 扫描量；稀疏状态筛选可能扫描较多身份。
+设计见[运行目录分页](docs/design/0019-run-catalog-pages.md)。
+
 ## 分页查看历史
 
 长运行可以按原始事件序号读取一小段：
@@ -384,6 +401,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [有界指数退避与持久化等待](docs/design/0016-bounded-exponential-backoff.md)
 - [取消后的显式派生与预算继承](docs/design/0017-cancelled-run-forks.md)
 - [只读谱系与累计预算审计](docs/design/0018-lineage-budget-audit.md)
+- [运行身份目录与独立快照分页](docs/design/0019-run-catalog-pages.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

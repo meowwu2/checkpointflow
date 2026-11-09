@@ -8,6 +8,7 @@ import sys
 from . import __version__
 from .attempts import report_attempts
 from .backup import backup_journal
+from .catalog import list_runs
 from .diagnostics import diagnose_run
 from .exporting import export_run
 from .forking import ForkPreflightError, fork_cancelled_run
@@ -36,6 +37,18 @@ def main(argv: list[str] | None = None) -> int:
     backup = commands.add_parser("backup", help="create a consistent standalone copy of the whole journal")
     backup.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
     backup.add_argument("--output", type=Path, required=True)
+    catalog = commands.add_parser("runs", help="list stored run identities and statuses in bounded pages")
+    catalog.description = (
+        "Read run metadata in BINARY identity order, not chronology. Pages use independent snapshots; "
+        "new identities and status changes prevent a fixed inventory guarantee. "
+        "The limit bounds returned rows, not bytes or all SQL scans. "
+        "Stored running status does not prove an active executor; cancellation intent is separate."
+    )
+    catalog.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    catalog.add_argument("--limit", type=int, default=100, help="return 1-1000 runs (default: 100)")
+    catalog.add_argument("--after", help="exclusive identity boundary; carry page.next_after with the same status")
+    catalog.add_argument("--status", metavar="STATUS",
+                         help="filter stored running, succeeded, failed or cancelled status")
     forking = commands.add_parser("fork", help="create a new run from verified cancelled checkpoints")
     forking.add_argument("source_run_id")
     forking.add_argument("--run-id", required=True, help="new run identity; attempts are inherited")
@@ -93,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
                 result["jobs"] = args.jobs
         elif args.command == "run":
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)
+        elif args.command == "runs":
+            result = list_runs(args.db, limit=args.limit, after=args.after, status=args.status)
         elif args.command == "fork":
             result = fork_cancelled_run(args.db, args.source_run_id, args.run_id)
         elif args.command == "resume":
