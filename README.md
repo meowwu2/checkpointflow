@@ -85,6 +85,21 @@ python -m checkpointflow runs --db .local/demo/journal.sqlite --status failed --
 返回行数有界，不保证元数据字节数或全部 SQL 扫描量；稀疏状态筛选可能扫描较多身份。
 设计见[运行目录分页](docs/design/0019-run-catalog-pages.md)。
 
+## 跨运行定位当前失败步骤
+
+```sh
+python -m checkpointflow failures --db .local/demo/journal.sqlite --limit 20 --error-limit 200
+```
+
+返回当前 failed 检查点的运行 ID、任务 ID、运行状态、取消请求、累计次数和错误摘要。
+可选 `--run-status running|succeeded|failed|cancelled` 筛选运行状态；累计次数含继承预算，本地真实开始仍看 attempts，来源看 lineage。
+恢复开始或成功后，该步骤会离开当前失败列表；历史失败仍保留在 attempts/events 中。找到失败或空页都退出 0，参数或日志错误退出 2。
+
+按运行 ID、任务 ID 的 BINARY 顺序排列。`page.has_more` 为 true 时，将 `next_after` 的两个值分别传给 `--after-run`、`--after-task`，保持同一筛选。
+`--limit` 默认 100、范围 1—1000；`--error-limit` 默认 500、范围 1—4096 个字符。SQL 直接截取错误，`error_truncated` 标明省略后缀；嵌入 NUL 也会使前缀提前结束并标记。
+每页独立快照，失败恢复、状态变化和新 ID 可影响后页，不保证固定集合。查询不读定义、结果、事件或产物，不取执行锁或升级日志。
+行数与错误字符有界，身份字节和全部 SQL 工作量不保证有界。详情见[当前失败定位](docs/design/0020-current-failure-pages.md)。
+
 ## 分页查看历史
 
 长运行可以按原始事件序号读取一小段：
@@ -402,6 +417,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [取消后的显式派生与预算继承](docs/design/0017-cancelled-run-forks.md)
 - [只读谱系与累计预算审计](docs/design/0018-lineage-budget-audit.md)
 - [运行身份目录与独立快照分页](docs/design/0019-run-catalog-pages.md)
+- [跨运行当前失败检查点定位](docs/design/0020-current-failure-pages.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

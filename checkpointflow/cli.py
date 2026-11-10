@@ -8,7 +8,7 @@ import sys
 from . import __version__
 from .attempts import report_attempts
 from .backup import backup_journal
-from .catalog import list_runs
+from .catalog import list_failures, list_runs
 from .diagnostics import diagnose_run
 from .exporting import export_run
 from .forking import ForkPreflightError, fork_cancelled_run
@@ -49,6 +49,18 @@ def main(argv: list[str] | None = None) -> int:
     catalog.add_argument("--after", help="exclusive identity boundary; carry page.next_after with the same status")
     catalog.add_argument("--status", metavar="STATUS",
                          help="filter stored running, succeeded, failed or cancelled status")
+    failures = commands.add_parser("failures", help="locate current failed task checkpoints across runs")
+    failures.description = (
+        "Read current failed checkpoints, not historical failures, in BINARY run/task order. "
+        "Pages use independent snapshots; counters include inherited attempts. "
+        "Error prefixes are limited characters; row limits do not bound all SQL scans or identity bytes."
+    )
+    failures.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    failures.add_argument("--limit", type=int, default=100, help="return 1-1000 failed tasks (default: 100)")
+    failures.add_argument("--after-run", help="exclusive run/task boundary; requires --after-task")
+    failures.add_argument("--after-task", help="exclusive run/task boundary; requires --after-run")
+    failures.add_argument("--run-status", help="filter saved running, succeeded, failed or cancelled run status")
+    failures.add_argument("--error-limit", type=int, default=500, help="return up to 1-4096 error characters (default: 500)")
     forking = commands.add_parser("fork", help="create a new run from verified cancelled checkpoints")
     forking.add_argument("source_run_id")
     forking.add_argument("--run-id", required=True, help="new run identity; attempts are inherited")
@@ -108,6 +120,12 @@ def main(argv: list[str] | None = None) -> int:
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)
         elif args.command == "runs":
             result = list_runs(args.db, limit=args.limit, after=args.after, status=args.status)
+        elif args.command == "failures":
+            if (args.after_run is None) != (args.after_task is None):
+                raise WorkflowError("failures --after-run and --after-task must be supplied together")
+            after = None if args.after_run is None else (args.after_run, args.after_task)
+            result = list_failures(args.db, limit=args.limit, after=after,
+                                   run_status=args.run_status, error_limit=args.error_limit)
         elif args.command == "fork":
             result = fork_cancelled_run(args.db, args.source_run_id, args.run_id)
         elif args.command == "resume":

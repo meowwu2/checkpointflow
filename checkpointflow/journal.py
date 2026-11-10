@@ -564,6 +564,96 @@ class Journal:
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read run page: {exc}") from exc
 
+    def read_failure_page(
+        self, *, limit: int = 100, after: tuple[str, str] | None = None,
+        run_status: str | None = None, error_limit: int = 500,
+    ) -> dict:
+        """Locate current failed checkpoints in one independent read snapshot.
+
+        The exclusive cursor is (run_id, task_id), both in BINARY order. Each
+        call captures fresh state, not a fixed inventory or historical failure
+        window. Attempts are saved cumulative counters, including inherited
+        budgets. SQL bounds returned rows and error prefixes, not total scan
+        work or identity bytes. No definitions, results or events are loaded.
+        """
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise JournalError("Failure page limit must be an integer from 1 to 1000")
+        if type(error_limit) is not int or not 1 <= error_limit <= 4096:
+            raise JournalError("Failure error_limit must be an integer from 1 to 4096")
+        if after is not None:
+            if (not isinstance(after, tuple) or len(after) != 2
+                    or any(not isinstance(value, str) or not value for value in after)):
+                raise JournalError("Failure after must be a pair of nonempty UTF-8 identities")
+            try:
+                for value in after:
+                    value.encode("utf-8")
+            except UnicodeError as exc:
+                raise JournalError("Failure after must be a pair of nonempty UTF-8 identities") from exc
+        statuses = ("running", "succeeded", "failed", "cancelled")
+        if run_status is not None and (not isinstance(run_status, str) or run_status not in statuses):
+            raise JournalError("Failure run_status must be running, succeeded, failed or cancelled")
+        connection = self._db()
+        if connection.in_transaction:
+            raise JournalError("Cannot read failure page during an active transaction")
+        try:
+            connection.execute("BEGIN")
+            try:
+                self.validate_schema()
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                cancel_column = "r.cancel_requested" if version >= 3 else "0 AS cancel_requested"
+                conditions, parameters = ["t.status = 'failed'"], []
+                if after is not None:
+                    conditions.append(
+                        "(t.run_id COLLATE BINARY > ? OR "
+                        "(t.run_id COLLATE BINARY = ? AND t.task_id COLLATE BINARY > ?))"
+                    )
+                    parameters.extend((after[0], after[0], after[1]))
+                if run_status is not None:
+                    conditions.append("r.status = ?")
+                    parameters.append(run_status)
+                # Only bounded text prefixes cross into Python. SQLite text
+                # substr/length stop at embedded NUL; mark that prefix as cut.
+                rows = connection.execute(
+                    "SELECT t.run_id, t.task_id, t.attempts, r.status AS run_status, "
+                    + cancel_column + ", typeof(t.error) AS error_type, "
+                    "CASE WHEN typeof(t.error) = 'text' THEN substr(t.error, 1, ?) END AS error, "
+                    "CASE WHEN typeof(t.error) = 'text' THEN "
+                    "(length(t.error) > ? OR instr(t.error, char(0)) > 0) ELSE 0 END AS error_truncated "
+                    "FROM tasks AS t JOIN runs AS r ON r.id = t.run_id WHERE "
+                    + " AND ".join(conditions)
+                    + " ORDER BY t.run_id COLLATE BINARY ASC, t.task_id COLLATE BINARY ASC LIMIT ?",
+                    (error_limit, error_limit, *parameters, limit + 1),
+                ).fetchall()
+                has_more, failures = len(rows) > limit, []
+                for row in rows[:limit]:
+                    if any(not isinstance(row[key], str) or not row[key] for key in ("run_id", "task_id")):
+                        raise JournalError("Invalid failure checkpoint identity in journal")
+                    if row["run_status"] not in statuses:
+                        raise JournalError("Invalid failure run status in journal")
+                    if type(row["attempts"]) is not int or row["attempts"] < 0:
+                        raise JournalError("Invalid failure attempt count in journal")
+                    if row["error_type"] not in ("text", "null"):
+                        raise JournalError("Failure error must be text or null in journal")
+                    failures.append({
+                        "run_id": row["run_id"], "task_id": row["task_id"],
+                        "run_status": row["run_status"], "cancel_requested": self._cancel_requested(row),
+                        "attempts": row["attempts"], "error": row["error"],
+                        "error_truncated": bool(row["error_truncated"]),
+                    })
+                result = {"failures": failures, "page": {
+                    "limit": limit, "error_limit": error_limit, "run_status": run_status,
+                    "after": None if after is None else {"run_id": after[0], "task_id": after[1]},
+                    "next_after": {key: failures[-1][key] for key in ("run_id", "task_id")} if has_more else None,
+                    "has_more": has_more,
+                }}
+                connection.commit()
+                return result
+            except BaseException:
+                connection.rollback()
+                raise
+        except sqlite3.Error as exc:
+            raise JournalError(f"Cannot read failure page: {exc}") from exc
+
     def validate_schema(self) -> None:
         """Reject incomplete or incompatible supported journal structures.
 
