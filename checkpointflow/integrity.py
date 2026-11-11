@@ -1,11 +1,9 @@
 """Read-only diagnostics for files observed by successful tasks."""
 
-from hashlib import sha256
 from pathlib import Path, PurePosixPath
-import os
 import re
-import stat
 
+from .fingerprints import expected_fingerprint, observe_file as _observe
 from .journal import Journal
 from .model import Task, WorkflowError
 from .operations import safe_path
@@ -35,38 +33,6 @@ def _recorded_fingerprint(result: object, *, input_file: bool = False) -> tuple[
     if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
         raise WorkflowError(f"recorded {label} sha256 must contain 64 lowercase hex digits")
     return path, {"bytes": size, "sha256": digest}
-
-
-def _file_identity(metadata: os.stat_result) -> tuple:
-    return metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns
-
-
-def _observe(target: Path) -> dict | None:
-    """Hash a regular file using bounded reads, rejecting observable concurrent edits.
-
-    A None result identifies a nonregular target without opening it (notably FIFO).
-    This remains a point-in-time diagnostic, not a filesystem transaction.
-    """
-    before_path = target.stat()
-    if not stat.S_ISREG(before_path.st_mode):
-        return None
-    with target.open("rb") as stream:
-        before = os.fstat(stream.fileno())
-        if not stat.S_ISREG(before.st_mode) or _file_identity(before) != _file_identity(before_path):
-            raise OSError("artifact changed while opening it; check again")
-        remaining = before.st_size
-        digest = sha256()
-        while remaining:
-            chunk = stream.read(min(1024 * 1024, remaining))
-            if not chunk:
-                raise OSError("artifact changed during verification; check again")
-            digest.update(chunk)
-            remaining -= len(chunk)
-        if stream.read(1) or _file_identity(os.fstat(stream.fileno())) != _file_identity(before):
-            raise OSError("artifact changed during verification; check again")
-    if _file_identity(target.stat()) != _file_identity(before):
-        raise OSError("artifact changed during verification; check again")
-    return {"bytes": before.st_size, "sha256": digest.hexdigest()}
 
 
 def _check_output(task_id: str, result: object, root: Path) -> dict:
@@ -146,6 +112,11 @@ def _check_input(entry: dict, result: object, root: Path) -> dict:
                 or recorded_path.as_posix() != recorded):
             raise WorkflowError("recorded input path must be a normalized relative file path")
         entry["expected"] = expected
+        if "declared_expected" in entry:
+            baseline = expected_fingerprint(entry["declared_expected"])
+            entry["declared_expected"] = baseline
+            if expected != baseline:
+                raise WorkflowError("recorded input fingerprint differs from declared expected")
         target = safe_path(root, entry["declared_path"])
         resolved = target.relative_to(root).as_posix()
     except OSError as exc:
@@ -157,6 +128,23 @@ def _check_input(entry: dict, result: object, root: Path) -> dict:
     entry["resolved_path"] = resolved
     if resolved != recorded:
         entry["status"] = "retargeted"
+        return entry
+    return _compare_file(entry, target)
+
+
+def _check_declared_input(entry: dict, value: object, root: Path) -> dict:
+    """Check a definition's baseline without claiming a successful task read."""
+    entry.update(source="definition", path=None, resolved_path=None,
+                 status="invalid", expected=None, observed=None)
+    try:
+        entry["expected"] = expected_fingerprint(value)
+        target = safe_path(root, entry["declared_path"])
+        entry["resolved_path"] = target.relative_to(root).as_posix()
+    except OSError as exc:
+        entry.update(status="unreadable", error=str(exc))
+        return entry
+    except (ValueError, RuntimeError) as exc:
+        entry["error"] = str(exc)
         return entry
     return _compare_file(entry, target)
 
@@ -173,21 +161,35 @@ def preflight_run(database: Path | str, run_id: str) -> dict:
     artifacts = []
     inputs = []
     unobserved_inputs = []
+    declared_inputs = []
+    has_declarations = False
     for task in tasks:
         state = states[task.id]
         if task.op == "hash_file":
             declared = task.params.get("path")
             entry = {"task_id": task.id, "declared_path": declared if isinstance(declared, str) else None,
                      "dependents": dependents[task.id]}
+            has_expected = "expected" in task.params
+            has_declarations |= has_expected
             if state["status"] == "succeeded":
+                if has_expected:
+                    entry["declared_expected"] = task.params["expected"]
                 inputs.append(_check_input(entry, state["result"], root))
             else:
                 unobserved_inputs.append({**entry, "status": state["status"]})
+                if has_expected:
+                    declared_inputs.append(_check_declared_input(
+                        {**entry, "task_status": state["status"]}, task.params["expected"], root,
+                    ))
         elif task.op in _OUTPUT_OPERATIONS and state["status"] == "succeeded":
             artifacts.append(_check_output(task.id, state["result"], root))
 
-    summary = _summarize(artifacts + inputs, (*_STATUSES, "retargeted"))
+    summary = _summarize(artifacts + inputs + declared_inputs, (*_STATUSES, "retargeted"))
     summary["unobserved_inputs"] = len(unobserved_inputs)
-    return {"run_id": run_id, "status": run["status"], "digest": run["digest"],
-            "ok": summary["checked"] == summary["ok"], "artifacts": artifacts,
-            "inputs": inputs, "unobserved_inputs": unobserved_inputs, "summary": summary}
+    report = {"run_id": run_id, "status": run["status"], "digest": run["digest"],
+              "ok": summary["checked"] == summary["ok"], "artifacts": artifacts,
+              "inputs": inputs, "unobserved_inputs": unobserved_inputs, "summary": summary}
+    if has_declarations:
+        report["declared_inputs"] = declared_inputs
+        summary["declared_inputs"] = len(declared_inputs)
+    return report

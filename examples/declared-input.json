@@ -1,0 +1,33 @@
+{
+  "name": "declared-input",
+  "tasks": [
+    {
+      "id": "gate",
+      "op": "fail_once"
+    },
+    {
+      "id": "digest",
+      "op": "hash_file",
+      "needs": [
+        "gate"
+      ],
+      "params": {
+        "path": "input.txt",
+        "expected": {
+          "bytes": 6,
+          "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"
+        }
+      }
+    },
+    {
+      "id": "report",
+      "op": "collect",
+      "needs": [
+        "digest"
+      ],
+      "params": {
+        "path": "report.json"
+      }
+    }
+  ]
+}

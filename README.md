@@ -231,7 +231,7 @@ python -m checkpointflow fork demo --run-id demo-next --db .local/demo/journal.s
 python -m checkpointflow resume demo-next --db .local/demo/journal.sqlite --preflight
 ```
 
-`fork` 要求源已确认取消，并强制核对已记录的成功输入和产物。新身份沿用同一日志、固定定义和工作目录，
+`fork` 要求源已确认取消，并强制核对已记录的成功输入、产物及显式声明的输入基线。新身份沿用同一日志、固定定义和工作目录，
 复用成功检查点，继承所有累计尝试次数，其余步骤转为 pending。耗尽预算仍然有效，随后显式恢复目标即可继续。
 每个源在同一日志内只允许一个子运行，子运行取消后可继续派生，形成预算连续的链。
 
@@ -266,7 +266,7 @@ python -m checkpointflow preflight demo --db .local/demo/journal.sqlite
 ```
 
 `preflight` 在同一个检查点快照中选取成功的产物和 `hash_file` 读取记录，检查对应文件的大小和 SHA-256。
-输入条目带有声明路径、当前解析路径和直接依赖该步骤的任务状态。若声明路径改指另一个位置，会报告 `retargeted`。
+输入条目带有声明路径、当前解析路径和直接依赖该步骤的任务状态。成功读取的声明路径改指另一个位置时，会报告 `retargeted`。
 未成功的哈希步骤单列在 `unobserved_inputs`，保留其未观测状态。
 
 退出码 0 表示所有已检查条目匹配。若 `summary.checked` 为零，报告只说明当前没有可比对的文件证据。
@@ -279,10 +279,32 @@ python -m checkpointflow preflight demo --db .local/demo/journal.sqlite
 python -m checkpointflow resume demo --db .local/demo/journal.sqlite --preflight
 ```
 
-运行锁内的预检通过后，程序才可写打开日志并恢复步骤。已观测的差异或不可验证条目会拒绝本次恢复，
+运行锁内的预检通过后，程序才可写打开日志并恢复步骤。已观测或显式声明的差异、不可验证条目会拒绝本次恢复，
 标准错误 JSON 中的 `preflight` 保存完整报告，退出码为 1。拒绝时保留旧日志版本、检查点和尝试预算。
-未观测输入是信息项，零条历史证据也允许继续。策略比较每条历史指纹，后续合法覆盖也可能导致拒绝。
+未声明预期指纹的未观测输入仍是信息项，零条可检查证据也允许继续。策略比较历史指纹及显式声明，后续合法覆盖也可能导致拒绝。
 已成功或取消的运行沿用原流程，探测期间到达的取消请求优先处理。文件在检查后仍可能变化。
+
+## 声明外部输入的预期指纹
+
+`hash_file` 可选 `params.expected`，严格包含非负整数 `bytes` 和 64 位小写 `sha256`。
+它随工作流指纹固定，读取不匹配时该尝试失败且不会记录成功或自动重试；修正文件后可正常恢复。
+示例先准备内容为 hello 加换行的外部文件：
+
+```sh
+python -c "from pathlib import Path; p=Path('.local/declared/work'); p.mkdir(parents=True,exist_ok=True); (p/'input.txt').write_bytes(b'hello\n')"
+python -m checkpointflow run examples/declared-input.json --db .local/declared/journal.sqlite --workdir .local/declared/work --run-id declared
+python -m checkpointflow preflight declared --db .local/declared/journal.sqlite
+python -m checkpointflow resume declared --db .local/declared/journal.sqlite --preflight
+```
+
+第一次 gate 故意失败，run 退出 1。尚未执行的 digest 仍能通过声明检查；改动输入后，预检和显式恢复准入会拒绝。
+`declared_inputs` 的 `source: definition` 区分声明检查与成功读取，它仍保留在 `unobserved_inputs`。
+成功后以历史路径和指纹检查，在 `inputs` 中附 `declared_expected`，不重复读文件；没有声明时旧预检格式保持。
+
+声明表示已知内容要求，不是自动采集或来源认证。未成功阶段没有历史解析路径，同样字节的改指不能由内容声明识别；
+成功后的历史改指检查保持。合法后续覆盖仍可能按保守策略被拒绝，覆盖关系尚未实现。
+默认恢复不扩大探测范围，已成功步骤不会隐式重跑；但新执行的声明读取会检查自身内容。
+详见[声明输入设计](docs/design/0021-declared-input-fingerprints.md)。
 
 ## 日志一致性备份
 
@@ -343,7 +365,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 操作 | 参数 | 结果 |
 | --- | --- | --- |
 | `write_json` | `path`, `data`；可选 `on_conflict` | 相同字节不重写，否则按策略发布；返回路径、字节数、SHA-256 |
-| `hash_file` | `path` | 流式读取文件；返回路径、字节数、SHA-256 |
+| `hash_file` | `path`，可选 `expected` | 流式读取；声明时核对内容，成功返回路径、字节数、SHA-256 |
 | `collect` | `path`；可选 `on_conflict` | 把直接依赖的结果写入 JSON，使用相同的发布策略 |
 | `fail_once` | 无 | 故障注入示例：第一次失败，之后成功 |
 
@@ -418,6 +440,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [只读谱系与累计预算审计](docs/design/0018-lineage-budget-audit.md)
 - [运行身份目录与独立快照分页](docs/design/0019-run-catalog-pages.md)
 - [跨运行当前失败检查点定位](docs/design/0020-current-failure-pages.md)
+- [声明输入指纹与首次读取断言](docs/design/0021-declared-input-fingerprints.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

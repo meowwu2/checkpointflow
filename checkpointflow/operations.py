@@ -8,6 +8,7 @@ import os
 import stat
 import tempfile
 
+from .fingerprints import expected_fingerprint, observe_file
 from .model import Task, WorkflowError
 from .retry import RetryableOperationError
 
@@ -78,7 +79,7 @@ def safe_path(root: Path, value: object) -> Path:
 def validate_operation(task: Task, root: Path) -> None:
     fields = {
         "write_json": ({"path", "data"}, {"on_conflict"}),
-        "hash_file": ({"path"}, set()),
+        "hash_file": ({"path"}, {"expected"}),
         "collect": ({"path"}, {"on_conflict"}),
         "fail_once": (set(), set()),
     }
@@ -98,6 +99,8 @@ def validate_operation(task: Task, root: Path) -> None:
             raise WorkflowError(
                 f"task {task.id!r}: on_conflict must be 'replace' or 'error'"
             )
+    if task.op == "hash_file" and "expected" in task.params:
+        expected_fingerprint(task.params["expected"])
     if "path" in task.params:
         safe_path(root, task.params["path"])
     if task.op == "write_json":
@@ -170,6 +173,14 @@ def execute_operation(task: Task, root: Path, attempt: int, inputs: dict) -> dic
                            task.params.get("on_conflict", "replace"))
     if task.op == "hash_file":
         source = safe_path(root, task.params["path"])
+        if "expected" in task.params:
+            expected = expected_fingerprint(task.params["expected"])
+            observed = observe_file(source)
+            if observed is None:
+                raise WorkflowError("declared input must be a regular file")
+            if observed != expected:
+                raise WorkflowError(f"input fingerprint differs from expected at {task.params['path']!r}")
+            return {"path": source.relative_to(root).as_posix(), **observed}
         digest = sha256()
         size = 0
         with source.open("rb") as stream:
