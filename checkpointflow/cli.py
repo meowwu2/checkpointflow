@@ -8,6 +8,7 @@ import sys
 from . import __version__
 from .attempts import report_attempts
 from .backup import backup_journal
+from .baseline import capture_inputs
 from .catalog import list_failures, list_runs
 from .diagnostics import diagnose_run
 from .exporting import export_run
@@ -16,7 +17,7 @@ from .integrity import check_run, preflight_run
 from .journal import Journal, JournalError
 from .lineage import lineage_run
 from .locking import RunLockedError
-from .model import WorkflowError, load_workflow, workflow_digest
+from .model import WorkflowError, canonical_json, load_workflow, workflow_digest
 from .runner import ResumePreflightError, cancel_run, inspect_run, resume_run, run_workflow, validate_workflow
 
 
@@ -28,6 +29,16 @@ def main(argv: list[str] | None = None) -> int:
     planning.add_argument("workflow", type=Path)
     planning.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
     planning.add_argument("--jobs", type=int, default=1, help="validate for 1-32 concurrent operations (default: 1)")
+    baseline = commands.add_parser("baseline", help="capture selected inputs into a new workflow JSON")
+    baseline.description = (
+        "Read selected hash_file inputs and emit a runnable workflow only after all captures succeed. "
+        "No tasks or journals are created. Existing expected values must match unless replacement "
+        "is explicit. Per-file observations are not a cross-file snapshot or execution history."
+    )
+    baseline.add_argument("workflow", type=Path)
+    baseline.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
+    baseline.add_argument("--task", action="append", required=True, help="hash_file task to capture; repeat for each input")
+    baseline.add_argument("--replace-expected", action="store_true", help="explicitly replace selected expected values in the new output")
     running = commands.add_parser("run", help="start a new durable run")
     running.add_argument("workflow", type=Path)
     running.add_argument("--workdir", type=Path, default=Path(".checkpointflow/work"))
@@ -116,6 +127,10 @@ def main(argv: list[str] | None = None) -> int:
                       "order": [task.id for task in validate_workflow(workflow, args.workdir, jobs=args.jobs)]}
             if args.jobs != 1:
                 result["jobs"] = args.jobs
+        elif args.command == "baseline":
+            captured = capture_inputs(load_workflow(args.workflow), args.workdir, tuple(args.task),
+                                      replace_expected=args.replace_expected)
+            result = json.loads(canonical_json(captured))
         elif args.command == "run":
             result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)
         elif args.command == "runs":

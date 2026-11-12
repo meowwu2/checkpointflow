@@ -306,6 +306,28 @@ python -m checkpointflow resume declared --db .local/declared/journal.sqlite --p
 默认恢复不扩大探测范围，已成功步骤不会隐式重跑；但新执行的声明读取会检查自身内容。
 详见[声明输入设计](docs/design/0021-declared-input-fingerprints.md)。
 
+## 从指定输入采集基线
+
+准备文件后，可以生成带 expected 的独立工作流：
+
+```sh
+python -c "from pathlib import Path; p=Path('.local/baseline/work'); p.mkdir(parents=True,exist_ok=True); (p/'input.txt').write_bytes(b'hello\n')"
+python -m checkpointflow baseline examples/capture-input.json --workdir .local/baseline/work --task digest > .local/baseline/pinned.json
+python -m checkpointflow run .local/baseline/pinned.json --db .local/baseline/journal.sqlite --workdir .local/baseline/work --run-id captured
+python -m checkpointflow resume captured --db .local/baseline/journal.sqlite --preflight
+```
+
+PowerShell 保存 JSON 时，把重定向换成 `| Out-File -Encoding utf8 .local/baseline/pinned.json`。
+保存到另一个新文件，并检查 baseline 的退出码；shell 在失败时也可能已创建空输出文件。
+示例 run 中 gate 首次故意失败，随后恢复。生成的新定义可单独加载，原模板和输入字节不变。
+
+每个输入用一个 `--task ID` 显式选择，只接受 hash_file。全部选择校验并采集成功才输出完整 JSON，
+已有 expected 匹配时保持相同规范定义；差异会拒绝，显式 `--replace-expected` 才在新输出中替换。
+命令不创建运行、事件、次数或工作目录，不把采集当作任务成功。
+文件分别观察，结果不是跨文件快照，执行和预检仍会复核声明。
+Python API 为 `baseline.capture_inputs(workflow, workdir, ("digest",))`，返回新的 Workflow。
+详情见[显式基线采集](docs/design/0022-explicit-baseline-capture.md)。
+
 ## 日志一致性备份
 
 先准备一个已有的私有备份目录（例如 `.local/backups`），再执行：
@@ -441,6 +463,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [运行身份目录与独立快照分页](docs/design/0019-run-catalog-pages.md)
 - [跨运行当前失败检查点定位](docs/design/0020-current-failure-pages.md)
 - [声明输入指纹与首次读取断言](docs/design/0021-declared-input-fingerprints.md)
+- [显式输入基线采集](docs/design/0022-explicit-baseline-capture.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

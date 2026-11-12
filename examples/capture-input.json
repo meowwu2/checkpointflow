@@ -1,0 +1,29 @@
+{
+  "name": "capture-input",
+  "tasks": [
+    {
+      "id": "gate",
+      "op": "fail_once"
+    },
+    {
+      "id": "digest",
+      "op": "hash_file",
+      "needs": [
+        "gate"
+      ],
+      "params": {
+        "path": "input.txt"
+      }
+    },
+    {
+      "id": "report",
+      "op": "collect",
+      "needs": [
+        "digest"
+      ],
+      "params": {
+        "path": "report.json"
+      }
+    }
+  ]
+}
