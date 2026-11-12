@@ -145,3 +145,15 @@ class BaselineCaptureTests(unittest.TestCase):
         self.assertEqual(success["status"], "succeeded")
         self.assertEqual((success["tasks"]["gate"]["attempts"], success["tasks"]["a"]["attempts"]), (2, 1))
         self.assertTrue((self.root / "report.json").is_file())
+
+    def test_path_validation_resolver_errors_are_labelled_before_content_observation(self):
+        original = self.workflow(self.reader())
+        before = canonical_json(original)
+        for target in ("checkpointflow.baseline.Path.resolve", "checkpointflow.baseline.validate_operation"):
+            with self.subTest(target=target), \
+                    mock.patch(target, side_effect=RuntimeError("resolver symlink loop")), \
+                    mock.patch("checkpointflow.baseline.observe_file", side_effect=AssertionError("path error probed contents")):
+                with self.assertRaisesRegex(WorkflowError, "cannot validate baseline paths") as caught:
+                    capture_inputs(original, self.root, ("a",))
+                self.assertIsInstance(caught.exception.__cause__, RuntimeError)
+        self.assertEqual(canonical_json(original), before)

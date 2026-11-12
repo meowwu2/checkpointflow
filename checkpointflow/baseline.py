@@ -39,9 +39,12 @@ def capture_inputs(
             raise WorkflowError(f"unknown baseline task: {task_id!r}")
         if tasks[task_id].op != "hash_file":
             raise WorkflowError(f"baseline task {task_id!r} must use hash_file")
-    root = Path(workdir).resolve()
-    for task in ordered:
-        validate_operation(task, root)
+    try:
+        root = Path(workdir).resolve()
+        for task in ordered:
+            validate_operation(task, root)
+    except (OSError, RuntimeError) as exc:
+        raise WorkflowError(f"cannot validate baseline paths: {exc}") from exc
     captured = {}
     for task_id in sorted(task_ids):
         task = tasks[task_id]

@@ -1,6 +1,8 @@
 """The baseline CLI emits runnable JSON only after complete successful capture."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
+import io
 import json
 import os
 from pathlib import Path
@@ -8,7 +10,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+from checkpointflow.cli import main
 from checkpointflow.model import canonical_json, load_workflow, parse_workflow
 
 
@@ -120,3 +124,16 @@ class BaselineCliTests(unittest.TestCase):
         help_text = " ".join(result.stdout.split())
         self.assertIn("only after all captures succeed", help_text)
         self.assertIn("not a cross-file snapshot or execution history", help_text)
+
+    def test_resolver_runtime_error_is_structured_exit_two_without_traceback(self):
+        self.save()
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr), \
+                mock.patch("checkpointflow.baseline.Path.resolve", side_effect=RuntimeError("resolver symlink loop")):
+            code = main(["baseline", str(self.definition), "--workdir", str(self.work), "--task", "reader"])
+        self.assertEqual(code, 2)
+        self.assertEqual(stdout.getvalue(), "")
+        error = json.loads(stderr.getvalue())
+        self.assertEqual(error["type"], "WorkflowError")
+        self.assertIn("cannot validate baseline paths", error["error"])
+        self.assertNotIn("Traceback", stderr.getvalue())
