@@ -5,6 +5,7 @@ from __future__ import annotations
 import heapq
 
 from .model import Task, Workflow, WorkflowError, _validated_workflow
+from .supersession import supersession_targets
 
 
 def _cycle_path(tasks: dict[str, Task], remaining: set[str]) -> tuple[str, ...]:
@@ -61,4 +62,6 @@ def plan(workflow: Workflow) -> tuple[Task, ...]:
         remaining = {task_id for task_id, count in waiting.items() if count > 0}
         cycle = " -> ".join(_cycle_path(tasks, remaining))
         raise WorkflowError(f"dependency cycle: {cycle}")
-    return tuple(ordered)
+    result = tuple(ordered)
+    supersession_targets(result)
+    return result

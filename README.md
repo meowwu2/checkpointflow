@@ -302,7 +302,7 @@ python -m checkpointflow resume declared --db .local/declared/journal.sqlite --p
 成功后以历史路径和指纹检查，在 `inputs` 中附 `declared_expected`，不重复读文件；没有声明时旧预检格式保持。
 
 声明表示已知内容要求，不是自动采集或来源认证。未成功阶段没有历史解析路径，同样字节的改指不能由内容声明识别；
-成功后的历史改指检查保持。合法后续覆盖仍可能按保守策略被拒绝，覆盖关系尚未实现。
+成功后的历史改指检查保持。没有显式覆盖关系时，合法后续覆盖仍按保守策略报告差异。
 默认恢复不扩大探测范围，已成功步骤不会隐式重跑；但新执行的声明读取会检查自身内容。
 详见[声明输入设计](docs/design/0021-declared-input-fingerprints.md)。
 
@@ -327,6 +327,27 @@ PowerShell 保存 JSON 时，把重定向换成 `| Out-File -Encoding utf8 .loca
 文件分别观察，结果不是跨文件快照，执行和预检仍会复核声明。
 Python API 为 `baseline.capture_inputs(workflow, workdir, ("digest",))`，返回新的 Workflow。
 详情见[显式基线采集](docs/design/0022-explicit-baseline-capture.md)。
+
+## 已声明的有序输入覆盖
+
+当输入被后续步骤有意覆盖时，在 hash_file.params 中显式指定 `"superseded_by": "writer"`。
+writer 必须使用 write_json 或 collect，经 needs 传递依赖读取步骤，且两个路径解析到同一位置。
+
+```sh
+python -c "from pathlib import Path; p=Path('.local/supersession/work'); p.mkdir(parents=True,exist_ok=True); (p/'input.bin').write_bytes(b'before')"
+python -m checkpointflow run examples/supersession.json --db .local/supersession/journal.sqlite --workdir .local/supersession/work --run-id replaced --jobs 2
+python -m checkpointflow preflight replaced --db .local/supersession/journal.sqlite
+python -m checkpointflow resume replaced --db .local/supersession/journal.sqlite --preflight --jobs 2
+```
+
+示例 run 在覆盖后由 gate 故意失败，退出 1。预检核对成功读取和生产者的历史路径、生产者当前声明路径、
+成功结果与当前内容；证据全部成立时，输入为 `superseded`，`supersession.status` 为 `verified`，
+summary 单列计数并允许显式恢复。原输入指纹及读取结果保留，两个成功步骤均不重跑。
+
+未完成或失败的生产者不能证明覆盖；若覆盖尚未发生，原输入仍匹配即可准入。
+改指、当前内容漂移、非法结果或未成功读取不能由关系补成成功证据。
+没有关系的旧定义仍按原保守规则报告；check 仍核对全部成功产物，不推断多生产者替代链。
+文件观察不是跨文件原子快照。详情见[显式覆盖证据](docs/design/0023-explicit-input-supersession.md)。
 
 ## 日志一致性备份
 
@@ -387,7 +408,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 操作 | 参数 | 结果 |
 | --- | --- | --- |
 | `write_json` | `path`, `data`；可选 `on_conflict` | 相同字节不重写，否则按策略发布；返回路径、字节数、SHA-256 |
-| `hash_file` | `path`，可选 `expected` | 流式读取；声明时核对内容，成功返回路径、字节数、SHA-256 |
+| `hash_file` | `path`，可选 `expected`、`superseded_by` | 流式读取；声明时核对内容，成功返回路径、字节数、SHA-256 |
 | `collect` | `path`；可选 `on_conflict` | 把直接依赖的结果写入 JSON，使用相同的发布策略 |
 | `fail_once` | 无 | 故障注入示例：第一次失败，之后成功 |
 
@@ -464,6 +485,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [跨运行当前失败检查点定位](docs/design/0020-current-failure-pages.md)
 - [声明输入指纹与首次读取断言](docs/design/0021-declared-input-fingerprints.md)
 - [显式输入基线采集](docs/design/0022-explicit-baseline-capture.md)
+- [显式有序覆盖的替代证据](docs/design/0023-explicit-input-supersession.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

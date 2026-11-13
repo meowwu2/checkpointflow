@@ -7,6 +7,7 @@ from .fingerprints import expected_fingerprint, observe_file
 from .model import Workflow, WorkflowError, canonical_json, parse_workflow
 from .operations import safe_path, validate_operation
 from .planner import plan
+from .supersession import validate_supersession_paths
 
 
 def capture_inputs(
@@ -43,6 +44,7 @@ def capture_inputs(
         root = Path(workdir).resolve()
         for task in ordered:
             validate_operation(task, root)
+        validate_supersession_paths(ordered, root)
     except (OSError, RuntimeError) as exc:
         raise WorkflowError(f"cannot validate baseline paths: {exc}") from exc
     captured = {}

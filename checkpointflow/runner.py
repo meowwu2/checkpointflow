@@ -15,6 +15,7 @@ from .operations import execute_operation, validate_operation
 from .planner import plan
 from .retry import is_retryable, retry_delay
 from .snapshot import load_run_definition
+from .supersession import validate_supersession_paths
 
 
 class ResumePreflightError(WorkflowError):
@@ -41,6 +42,7 @@ def validate_workflow(workflow: Workflow, workdir: Path | str, *, jobs: int = 1)
     ordered = plan(workflow)
     for task in ordered:
         validate_operation(task, root)
+    validate_supersession_paths(ordered, root)
     if jobs > 1:
         from .access import validate_parallel_access
         validate_parallel_access(ordered, root)

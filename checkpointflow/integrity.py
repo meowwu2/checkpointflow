@@ -9,6 +9,7 @@ from .model import Task, WorkflowError
 from .operations import safe_path
 from .planner import plan
 from .snapshot import load_run_definition
+from .supersession import supersession_targets
 
 
 _STATUSES = ("ok", "missing", "modified", "invalid", "unreadable", "not_file")
@@ -149,6 +150,43 @@ def _check_declared_input(entry: dict, value: object, root: Path) -> dict:
     return _compare_file(entry, target)
 
 
+def _apply_supersession(entry: dict, reader: Task, producer: Task, states: dict,
+                        artifact: dict | None, root: Path) -> None:
+    """Substitute verified current evidence while retaining the old fingerprint."""
+    proof = {"task_id": producer.id, "status": "not_succeeded"}
+    entry["supersession"] = proof
+    if states[producer.id]["status"] != "succeeded":
+        return  # Ordinary historical input evidence still decides admission.
+    proof["status"] = "unverified"
+    if entry["status"] not in ("ok", "modified"):
+        proof["reason"] = "historical_input_not_verified"
+        return  # Never mask malformed, retargeted or inaccessible input records.
+    try:
+        for task_id in (reader.id, producer.id):
+            attempts = states[task_id]["attempts"]
+            if type(attempts) is not int or attempts < 1:
+                raise WorkflowError("supersession requires recorded successful attempts")
+        path, expected = _recorded_fingerprint(states[producer.id]["result"])
+        proof.update(path=path, expected=expected)
+        if path != entry["path"]:
+            raise WorkflowError("superseding output historical path differs from input")
+        current = safe_path(root, producer.params.get("path")).relative_to(root).as_posix()
+        if current != path:
+            raise WorkflowError("superseding output declared path was retargeted")
+        if artifact is None or artifact["status"] != "ok":
+            raise WorkflowError("superseding output is not currently verified")
+        if entry["observed"] != expected:
+            raise WorkflowError("input observation differs from superseding output fingerprint")
+    except (ValueError, OSError, RuntimeError) as exc:
+        proof["reason"] = str(exc)
+        entry["error"] = f"cannot verify supersession: {exc}"
+        if entry["status"] == "ok":
+            entry["status"] = "invalid"
+        return
+    proof["status"] = "verified"
+    entry["status"] = "superseded"
+
+
 def preflight_run(database: Path | str, run_id: str) -> dict:
     """Compare recorded outputs and input fingerprints with current files."""
     run, states, tasks, root = _read_integrity_snapshot(database, run_id)
@@ -184,10 +222,20 @@ def preflight_run(database: Path | str, run_id: str) -> dict:
         elif task.op in _OUTPUT_OPERATIONS and state["status"] == "succeeded":
             artifacts.append(_check_output(task.id, state["result"], root))
 
-    summary = _summarize(artifacts + inputs + declared_inputs, (*_STATUSES, "retargeted"))
+    targets = supersession_targets(tasks)
+    if targets:
+        by_id = {task.id: task for task in tasks}
+        output_checks = {entry["task_id"]: entry for entry in artifacts}
+        for entry in inputs:
+            if entry["task_id"] in targets:
+                producer_id = targets[entry["task_id"]]
+                _apply_supersession(entry, by_id[entry["task_id"]], by_id[producer_id],
+                                    states, output_checks.get(producer_id), root)
+    statuses = (*_STATUSES, "retargeted") + (("superseded",) if targets else ())
+    summary = _summarize(artifacts + inputs + declared_inputs, statuses)
     summary["unobserved_inputs"] = len(unobserved_inputs)
     report = {"run_id": run_id, "status": run["status"], "digest": run["digest"],
-              "ok": summary["checked"] == summary["ok"], "artifacts": artifacts,
+              "ok": summary["checked"] == summary["ok"] + summary.get("superseded", 0), "artifacts": artifacts,
               "inputs": inputs, "unobserved_inputs": unobserved_inputs, "summary": summary}
     if has_declarations:
         report["declared_inputs"] = declared_inputs

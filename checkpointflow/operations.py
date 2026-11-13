@@ -79,7 +79,7 @@ def safe_path(root: Path, value: object) -> Path:
 def validate_operation(task: Task, root: Path) -> None:
     fields = {
         "write_json": ({"path", "data"}, {"on_conflict"}),
-        "hash_file": ({"path"}, {"expected"}),
+        "hash_file": ({"path"}, {"expected", "superseded_by"}),
         "collect": ({"path"}, {"on_conflict"}),
         "fail_once": (set(), set()),
     }
@@ -101,6 +101,10 @@ def validate_operation(task: Task, root: Path) -> None:
             )
     if task.op == "hash_file" and "expected" in task.params:
         expected_fingerprint(task.params["expected"])
+    if task.op == "hash_file" and "superseded_by" in task.params:
+        target = task.params["superseded_by"]
+        if not isinstance(target, str) or not target:
+            raise WorkflowError(f"task {task.id!r}: superseded_by must be a nonempty task identity")
     if "path" in task.params:
         safe_path(root, task.params["path"])
     if task.op == "write_json":
