@@ -63,12 +63,15 @@ def _validate_link(child: dict, source: dict) -> None:
 
 def lineage_run(
     database: Path | str, run_id: str, *, limit: int = 20, task_id: str | None = None,
+    verify_starts: bool = False,
 ) -> dict:
     """Audit at most ``limit`` runs from the requested identity toward its root.
 
     A task's saved lifetime counter must equal its recorded inherited counter
     plus the count of local task-start events. The count does not authenticate
-    event payloads, task results or files. Structural provenance errors raise
+    event payloads, task results or files. Explicit verify_starts additionally
+    checks each returned task's local start labels after its inherited budget.
+    Structural provenance errors raise
     JournalError; counter/reused-checkpoint disagreements are returned as
     inconsistent evidence without inventing missing execution events.
 
@@ -78,13 +81,15 @@ def lineage_run(
     validate ancestors beyond its boundary, and later calls use new snapshots.
     No definition, result, artifact, execution lock or writable journal is read.
     """
+    if type(verify_starts) is not bool:
+        raise WorkflowError("lineage verify_starts must be a boolean")
     if task_id is not None and (not isinstance(task_id, str) or not task_id):
         raise WorkflowError("lineage task id must be a nonempty string")
     database = Path(database)
     if not database.is_file():
         raise WorkflowError(f"journal does not exist: {database}")
     with Journal(database, read_only=True) as journal:
-        captured = journal.read_lineage_snapshot(run_id, limit=limit)
+        captured = journal.read_lineage_snapshot(run_id, limit=limit, verify_starts=verify_starts)
     nodes = captured["nodes"]
     for node in nodes:
         _validate_node(node)
@@ -114,6 +119,10 @@ def lineage_run(
                     "local_starts": local, "reused": current_id in reused,
                     "consistent": consistent,
                 }
+                if verify_starts:
+                    audit = node["start_audit"].get(current_id, {"checked": 0, "invalid": 0, "first_issue": None})
+                    selected_task["start_audit"] = audit
+                    selected_task["consistent"] = consistent and audit["invalid"] == 0
         runs.append({
             "run_id": run["id"], "status": run["status"], "digest": run["digest"],
             "source_run_id": None if fork is None else fork["payload"]["source_run_id"],
@@ -125,9 +134,23 @@ def lineage_run(
                        "inconsistent_tasks": inconsistent},
             "task": selected_task, "consistent": inconsistent == 0,
         })
-    return {
+        if verify_starts:
+            audits = node["start_audit"].values()
+            first = min((audit["first_issue"] for audit in audits if audit["first_issue"] is not None),
+                        key=lambda issue: issue["seq"], default=None)
+            runs[-1]["start_audit"] = {
+                "checked": sum(audit["checked"] for audit in audits),
+                "invalid": sum(audit["invalid"] for audit in audits),
+                "inconsistent_tasks": sum(audit["invalid"] > 0 for audit in audits),
+                "first_issue": first,
+            }
+            runs[-1]["consistent"] = inconsistent == 0 and first is None
+    report = {
         "run_id": captured["run_id"], "ok": all(run["consistent"] for run in runs),
         "runs": runs,
         "ancestry": {"limit": captured["limit"], "complete": captured["complete"],
                      "next_source_run_id": captured["next_source_run_id"]},
     }
+    if verify_starts:
+        report["verify_starts"] = True
+    return report

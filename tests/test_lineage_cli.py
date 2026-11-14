@@ -166,3 +166,48 @@ class LineageCliTests(unittest.TestCase):
         self.assertIn("not whole-history SQL scans or payload bytes", text)
         self.assertIn("without run locks, task results, file access or migration", text)
         self.assertIn("--task", text)
+
+    def test_verify_starts_reports_inherited_numbering_without_changing_history_or_files(self):
+        self.chain()
+        before = {run: export_run(self.database, run) for run in ("source", "child", "grandchild")}
+        metadata = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.work.iterdir()}
+        report = self.cli(0, "lineage", "grandchild", "--task", "gate", "--verify-starts")
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["verify_starts"])
+        self.assertEqual([run["task"]["start_audit"]["checked"] for run in report["runs"]], [1, 0, 1])
+        self.assertTrue(all(run["start_audit"]["first_issue"] is None for run in report["runs"]))
+        self.assertEqual({run: export_run(self.database, run) for run in before}, before)
+        self.assertEqual({p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.work.iterdir()}, metadata)
+
+    def test_verify_starts_detects_label_error_that_count_only_query_accepts(self):
+        self.failed_source()
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute("UPDATE events SET payload_json=? WHERE kind='task_started' AND task_id='gate'", ('{"attempt":2}',))
+            db.commit()
+        before = export_run(self.database, "source")
+        self.assertTrue(self.cli(0, "lineage", "source")["ok"])
+        report = self.cli(1, "lineage", "source", "--task", "prepare", "--verify-starts")
+        self.assertFalse(report["ok"])
+        self.assertTrue(report["runs"][0]["task"]["consistent"])
+        self.assertEqual(report["runs"][0]["budget"]["inconsistent_tasks"], 0)
+        self.assertEqual(report["runs"][0]["start_audit"]["first_issue"]["expected_attempt"], 1)
+        self.assertEqual(export_run(self.database, "source"), before)
+
+    def test_verify_starts_returns_malformed_start_evidence_on_stdout(self):
+        self.failed_source()
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute("UPDATE events SET payload_json='{' WHERE kind='task_started' AND task_id='gate'")
+            db.commit()
+        report = self.cli(1, "lineage", "source", "--verify-starts")
+        self.assertFalse(report["ok"])
+        issue = report["runs"][0]["start_audit"]["first_issue"]
+        self.assertEqual((issue["task_id"], issue["reason"], issue["observed_attempt"]), ("gate", "invalid_payload", None))
+        self.assertTrue(self.cli(0, "lineage", "source")["ok"])
+
+    def test_help_explains_opt_in_start_payload_verification(self):
+        process = subprocess.run([sys.executable, "-m", "checkpointflow", "lineage", "--help"],
+                                 cwd=self.directory, env=self.environment, capture_output=True,
+                                 text=True, encoding="utf-8", timeout=20)
+        self.assertEqual(process.returncode, 0)
+        self.assertIn("--verify-starts", process.stdout)
+        self.assertIn("payload", process.stdout)

@@ -74,9 +74,19 @@ def _encode_json(value: object) -> str:
         raise JournalError(f"Value is not JSON serializable: {exc}") from exc
 
 
-def _decode_json(value: str) -> object:
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object field")
+        result[key] = value
+    return result
+
+
+def _decode_json(value: str, *, unique_keys: bool = False) -> object:
     try:
-        return json.loads(value, parse_constant=_reject_json_constant)
+        return json.loads(value, parse_constant=_reject_json_constant,
+                          object_pairs_hook=_unique_json_object if unique_keys else None)
     except (TypeError, ValueError, RecursionError) as exc:
         raise JournalError(f"Invalid JSON in journal: {exc}") from exc
 
@@ -103,6 +113,54 @@ def _decode_fork_provenance(value: str) -> dict:
             or not set(reused) <= set(inherited)):
         raise JournalError("Invalid fork provenance in journal")
     return payload
+
+
+
+def _read_lineage_starts(connection: sqlite3.Connection, run_id: str, tasks: dict,
+                         fork: dict | None) -> tuple[dict, dict]:
+    """Stream local start labels within the caller's existing snapshot.
+
+    Keep a count and first issue per task, never a whole event history. Invalid
+    payload/ordinal evidence is reported without echoing arbitrary payloads.
+    """
+    inherited = {} if fork is None else fork["payload"]["inherited_attempts"]
+    reused = set() if fork is None else set(fork["payload"]["reused_tasks"])
+    starts, audits = {}, {}
+    for row in connection.execute(
+        "SELECT seq, task_id, payload_json FROM events "
+        "WHERE run_id = ? AND kind = 'task_started' ORDER BY seq", (run_id,),
+    ):
+        task_id = row["task_id"]
+        if task_id not in tasks:
+            raise JournalError("Local task starts do not match lineage checkpoints")
+        starts[task_id] = starts.get(task_id, 0) + 1
+        expected = inherited.get(task_id, 0) + starts[task_id]
+        audit = audits.setdefault(task_id, {"checked": 0, "invalid": 0, "first_issue": None})
+        audit["checked"] += 1
+        number, reason = None, None
+        try:
+            payload = _decode_json(row["payload_json"], unique_keys=True)
+        except JournalError:
+            reason = "invalid_payload"
+        else:
+            if not isinstance(payload, dict):
+                reason = "invalid_payload"
+            elif type(payload.get("attempt")) is not int or payload["attempt"] < 1:
+                reason = "invalid_attempt"
+            else:
+                number = payload["attempt"]
+                if number != expected:
+                    reason = "attempt_mismatch"
+        if fork is not None and row["seq"] <= fork["seq"]:
+            reason = "before_fork"
+        elif task_id in reused:
+            reason = "reused_task_started"
+        if reason is not None:
+            audit["invalid"] += 1
+            if audit["first_issue"] is None:
+                audit["first_issue"] = {"seq": row["seq"], "task_id": task_id, "reason": reason,
+                                        "expected_attempt": expected, "observed_attempt": number}
+    return starts, audits
 
 
 def _reject_json_constant(value: str) -> None:
@@ -712,12 +770,15 @@ class Journal:
         except sqlite3.Error as exc:
             raise JournalError(f"Cannot read task states for {run_id!r}: {exc}") from exc
 
-    def read_lineage_snapshot(self, run_id: str, *, limit: int = 20) -> dict:
+    def read_lineage_snapshot(self, run_id: str, *, limit: int = 20,
+                              verify_starts: bool = False) -> dict:
         """Read bounded ancestry and lifetime/local attempt evidence atomically.
 
-        Only identity, checkpoint counters, start aggregates and fork payloads
-        are selected. No saved workflow, task result or ordinary event payload
-        is loaded. The node limit bounds returned ancestry, not task counts,
+        By default only identity, counters, start aggregates and fork payloads
+        are selected. Opt-in verification streams task_started payloads and
+        checks ordinal labels after inherited budgets. No saved workflow, task
+        result or other ordinary payload is loaded. The node limit bounds
+        returned ancestry, not task counts,
         bytes or SQL work: finding children streams every fork event and may
         scan the entire journal's event history. Later pages are independent
         snapshots, and cursors do not authenticate a different journal.
@@ -726,6 +787,8 @@ class Journal:
             raise JournalError("Lineage run id must be a nonempty string")
         if type(limit) is not int or not 1 <= limit <= 100:
             raise JournalError("Lineage limit must be an integer from 1 to 100")
+        if type(verify_starts) is not bool:
+            raise JournalError("Lineage verify_starts must be a boolean")
         connection = self._db()
         if connection.in_transaction:
             raise JournalError("Cannot read lineage snapshot during an active transaction")
@@ -757,13 +820,6 @@ class Journal:
                             (source_id,),
                         )
                     }
-                    starts = {
-                        start["task_id"]: start["started"]
-                        for start in connection.execute(
-                            "SELECT task_id, COUNT(*) AS started FROM events "
-                            "WHERE run_id = ? AND kind = 'task_started' GROUP BY task_id", (source_id,),
-                        )
-                    }
                     parents = connection.execute(
                         "SELECT seq, task_id, payload_json FROM events "
                         "WHERE run_id = ? AND kind = 'run_forked' ORDER BY seq LIMIT 2", (source_id,),
@@ -782,8 +838,21 @@ class Journal:
                             raise JournalError("Cycle in fork lineage")
                     else:
                         next_source_id = None
-                    nodes.append({"run": run, "tasks": tasks, "starts": starts,
-                                  "fork": fork, "child_run_id": None})
+                    if verify_starts:
+                        starts, audit = _read_lineage_starts(connection, source_id, tasks, fork)
+                    else:
+                        starts = {
+                            start["task_id"]: start["started"]
+                            for start in connection.execute(
+                                "SELECT task_id, COUNT(*) AS started FROM events "
+                                "WHERE run_id = ? AND kind = 'task_started' GROUP BY task_id", (source_id,),
+                            )
+                        }
+                    node = {"run": run, "tasks": tasks, "starts": starts,
+                            "fork": fork, "child_run_id": None}
+                    if verify_starts:
+                        node["start_audit"] = audit
+                    nodes.append(node)
                     source_id = next_source_id
 
                 selected = {node["run"]["id"]: node for node in nodes}

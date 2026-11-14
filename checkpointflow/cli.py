@@ -107,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--limit", type=int, default=20,
                                  help="return 1-100 ancestry nodes (default: 20)")
             command.add_argument("--task", help="include inherited and local budget details for one task")
+            command.add_argument("--verify-starts", action="store_true",
+                                 help="stream local start payloads and verify consecutive lifetime attempt labels")
         elif name == "attempts":
             command.add_argument("--task", required=True, help="task identifier within the run")
             command.add_argument("--limit", type=int, default=100, help="return 1-1000 attempts (default: 100)")
@@ -154,7 +156,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "diagnose":
             result = diagnose_run(args.db, args.run_id)
         elif args.command == "lineage":
-            result = lineage_run(args.db, args.run_id, limit=args.limit, task_id=args.task)
+            result = lineage_run(args.db, args.run_id, limit=args.limit, task_id=args.task,
+                                 verify_starts=args.verify_starts)
         elif args.command == "attempts":
             result = report_attempts(args.db, args.run_id, args.task,
                                      limit=args.limit, after=args.after, through=args.through)

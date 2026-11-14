@@ -177,9 +177,23 @@ python -m checkpointflow lineage child --db .local/demo/journal.sqlite --task ga
 
 `--limit` 默认 20、范围 1—100。`ancestry.complete: false` 表示未走到根，
 可从 `next_source_run_id` 发起另一次查询；每次使用独立快照。截断本身不导致退出 1。
-读取同一只读快照中的元数据、计数与派生事件，不加载定义、任务结果、普通事件载荷或文件，不取得运行锁或升级旧库。
+读取同一只读快照中的元数据、计数与派生事件，默认不加载普通事件载荷。不加载定义、任务结果或文件，不取得运行锁或升级旧库。
 限制返回节点数，不限制任务数量、载荷字节或全部 SQL 扫描量；定位子身份仍扫描全日志的派生事件。
 结构损坏、重复关系、可见循环和非法参数退出 2。详情见[谱系与预算设计](docs/design/0018-lineage-budget-audit.md)。
+
+需要核对生命周期编号时，显式追加 `--verify-starts`：
+
+```sh
+python -m checkpointflow lineage child --db .local/demo/journal.sqlite --task gate --verify-starts
+```
+
+它扫描返回节点的全部本地开始载荷，按继承次数加 1、加 2 等逐项核对，定位条数相同仍可能存在的重复、跳号或重排。
+`start_audit` 返回 checked/invalid 和最早 first_issue，选定任务也有独立摘要；--task 不缩小核验范围。
+非法载荷、编号差异、复用成功任务出现本地开始，或开始早于派生时报告 ok:false、退出 1，原记录不改写。
+`budget.inconsistent_tasks` 仍是原计数对照，显式模式的 run/task consistent 与顶层 ok 同时包含编号要求。
+不返回完整载荷或全部错误列表，不核验未返回的祖先，也不认证全部历史或完成事件。
+Python API 为 `lineage_run(..., verify_starts=True)`，严格接受 bool；缺省查询的 JSON 保持。
+详情见[开始编号核验](docs/design/0024-lineage-start-verification.md)。
 
 ## 有界自动重试
 
@@ -440,7 +454,7 @@ python -m checkpointflow export demo --db .local/demo/journal.sqlite
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功；`inspect` 成功读取失败运行时也返回 0 |
-| `1` | `run` / `resume` 步骤失败、恢复或派生预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证，或 `lineage` 预算不一致。详情见 JSON 结果 |
+| `1` | `run` / `resume` 步骤失败、恢复或派生预检拒绝，或 `check` / `preflight` 发现文件差异或无法验证，或 `lineage` 预算/编号证据不一致。详情见 JSON 结果 |
 | `2` | 配置、参数、日志读取或互斥锁错误 |
 | `130` | `run` / `resume` 的运行已取消，或命令收到中断；已提交成功检查点保留 |
 
@@ -486,6 +500,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [声明输入指纹与首次读取断言](docs/design/0021-declared-input-fingerprints.md)
 - [显式输入基线采集](docs/design/0022-explicit-baseline-capture.md)
 - [显式有序覆盖的替代证据](docs/design/0023-explicit-input-supersession.md)
+- [可选的谱系开始编号核验](docs/design/0024-lineage-start-verification.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
