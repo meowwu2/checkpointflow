@@ -475,6 +475,19 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 [规模验收设计](docs/design/0013-reproducible-scale-acceptance.md)。
 已运行矩阵的环境、所有样本及摘要见[完整脱敏结果](docs/benchmarks/2026-11-03.json)；数据库和工作产物保留在本地忽略目录。
 
+谱系来源查询另有独立基准：
+
+```sh
+python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 100 1000 --depth 4 --tasks 3 --attempts 2 --limits 1 100 --repeats 3
+```
+
+每个实验生成固定的合法失败/取消/派生链及无关双运行家族，停止后比较默认与显式编号核验，以及截断和完整回溯。
+普通查询耗时与另一遍带计数器的 SQL progress/载荷解码统计分开，保存全部样本、环境、源码摘要、查询计划和结果等价检查。
+节点少不代表只扫描或解码少量来源；回调数和解码 UTF-8 字节也不代表物理 IO。
+它是事务和缺失输入操作的开发实验，没有成功产物，不代表真实用户负载或文件执行吞吐。
+新目录拒绝覆盖，失败/中断保留部分证据。方法见[谱系成本评估](docs/design/0025-lineage-query-measurement.md)。
+已运行的 36 个样本及完整计数见[脱敏谱系结果](docs/benchmarks/2026-11-15-lineage.json)。
+
 ## 开发记录
 
 - [设计与取舍](docs/design/0001-durable-runner.md)
@@ -501,6 +514,7 @@ python tools/benchmark.py --output .local/scale-run --branches 10 100 --jobs 1 4
 - [显式输入基线采集](docs/design/0022-explicit-baseline-capture.md)
 - [显式有序覆盖的替代证据](docs/design/0023-explicit-input-supersession.md)
 - [可选的谱系开始编号核验](docs/design/0024-lineage-start-verification.md)
+- [谱系查询成本评估](docs/design/0025-lineage-query-measurement.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

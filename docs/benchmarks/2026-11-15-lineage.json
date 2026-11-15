@@ -1,0 +1,1402 @@
+{
+  "environment": {
+    "checkpointflow": "0.1.0.dev1",
+    "cpu_count": 32,
+    "machine": "AMD64",
+    "os_name": "nt",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.5",
+    "python_full": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:37:03) [MSC v.1929 64 bit (AMD64)]",
+    "sqlite": "3.45.3",
+    "timer": "perf_counter",
+    "timer_resolution_seconds": 1e-07
+  },
+  "finished_at": "2026-11-15T13:19:38.651237+00:00",
+  "fixtures": [
+    {
+      "counts": {
+        "events": 65,
+        "forks": 3,
+        "runs": 4,
+        "starts": 24,
+        "tasks": 12
+      },
+      "creation_seconds": 0.24420080002164468,
+      "digest": "0c642f87cc2392bb30fdb6d793115b0d5b3a21b111943ca6cdbd12bc6e6107d3",
+      "logical_events_sha256": "560a4d0c4cd377aa9754cd1dfd675644d49d90213ef36bcf5d1b2aab400db4e2",
+      "query_plans": {
+        "children": [
+          [
+            3,
+            0,
+            0,
+            "SCAN events"
+          ]
+        ],
+        "parents": [
+          [
+            5,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ],
+        "starts": [
+          [
+            4,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ]
+      },
+      "read_only_bytes_preserved": true,
+      "selected": [
+        "focus-000",
+        "focus-001",
+        "focus-002",
+        "focus-003"
+      ],
+      "unrelated": 0
+    },
+    {
+      "counts": {
+        "events": 3165,
+        "forks": 103,
+        "runs": 204,
+        "starts": 1224,
+        "tasks": 612
+      },
+      "creation_seconds": 10.37884479999775,
+      "digest": "0c642f87cc2392bb30fdb6d793115b0d5b3a21b111943ca6cdbd12bc6e6107d3",
+      "logical_events_sha256": "b3735d49be4b9c8a0c9f04a6a0dd00d61e3b11350d54ef8011bc041dbb1831e4",
+      "query_plans": {
+        "children": [
+          [
+            3,
+            0,
+            0,
+            "SCAN events"
+          ]
+        ],
+        "parents": [
+          [
+            5,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ],
+        "starts": [
+          [
+            4,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ]
+      },
+      "read_only_bytes_preserved": true,
+      "selected": [
+        "focus-000",
+        "focus-001",
+        "focus-002",
+        "focus-003"
+      ],
+      "unrelated": 100
+    },
+    {
+      "counts": {
+        "events": 31065,
+        "forks": 1003,
+        "runs": 2004,
+        "starts": 12024,
+        "tasks": 6012
+      },
+      "creation_seconds": 110.71468219999224,
+      "digest": "0c642f87cc2392bb30fdb6d793115b0d5b3a21b111943ca6cdbd12bc6e6107d3",
+      "logical_events_sha256": "18503eb54cdae58d73739d4d64bac803bc36b6a727345755be68182cb25a531a",
+      "query_plans": {
+        "children": [
+          [
+            3,
+            0,
+            0,
+            "SCAN events"
+          ]
+        ],
+        "parents": [
+          [
+            5,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ],
+        "starts": [
+          [
+            4,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ]
+      },
+      "read_only_bytes_preserved": true,
+      "selected": [
+        "focus-000",
+        "focus-001",
+        "focus-002",
+        "focus-003"
+      ],
+      "unrelated": 1000
+    }
+  ],
+  "format": "checkpointflow.lineage-benchmark",
+  "format_version": 1,
+  "method": {
+    "fixture": "real Journal transitions and deliberately absent hash_file operations; no successful artifacts; stopped before queries",
+    "order": "limits in order, paired modes alternate each repetition; plain query then instrumented query; OS caches not flushed, no discarded warm-ups",
+    "payload": "count decoder calls including repeated parent/global fork decoding; UTF8 bytes at decoder entry, not SQLite storage/page reads",
+    "scope": "node limit is not SQL/payload bound; no memory/throughput guarantee; instrumentation does not time production speed; no source/index/schema change",
+    "wall_time": "unmodified public lineage_run including connection/schema/decode; no instrumentation; all samples retained",
+    "work": "separate query with temporary Journal/decoder wrappers; progress interval100 on primary read connection after open, excludes temporary schema-reference connection; callbacks are not physical IO/row counts or exact opcode counts"
+  },
+  "parameters": {
+    "attempts": 2,
+    "depth": 4,
+    "limits": [
+      1,
+      100
+    ],
+    "repeats": 3,
+    "seed": 20261115,
+    "tasks": 3,
+    "unrelated": [
+      0,
+      100,
+      1000
+    ]
+  },
+  "redaction": {
+    "fixture_scope": "Journal transitions plus real missing-file failures; no successful artifacts or user activity",
+    "removed": [
+      "output",
+      "environment.python_executable"
+    ],
+    "runtime_databases": "local only; not included"
+  },
+  "samples": [
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003480600018519908
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 5,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0031410999945364892
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003005000005941838
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.002915599965490401
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 5,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003096100001130253
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 5,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003035500005353242
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032391000422649086
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 17,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003425800008699298
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003247499989811331
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0031693000346422195
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 17,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003568999993149191
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 17,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032069000299088657
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.005503099993802607
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 103,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00512340001296252
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 102,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.004830500052776188
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 102,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.004917799960821867
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 103,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.004889100033324212
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 103,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.004699400044046342
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 102,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0049041000311262906
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 115,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.005220200051553547
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 111,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.004954600008204579
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 111,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.005061600008048117
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 115,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0049214999889954925
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 115,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00495010003214702
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 111,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022356199973728508
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 985,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022307500010356307
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 984,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02266870002495125
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 984,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022676300024613738
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 985,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02261529996758327
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 985,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022356599976774305
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 984,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02302840002812445
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 997,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02267279999796301
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 993,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022747499984689057
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 993,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022534299991093576
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 997,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.022833600000012666
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 997,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02270269999280572
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 993,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    }
+  ],
+  "source_identity": {
+    "files_sha256": {
+      "checkpointflow/__init__.py": "b12d410cd43aac16a01879ee8ad5b3ad0da57a5cfbc4e64108cc02834f452864",
+      "checkpointflow/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "checkpointflow/access.py": "72fd3971ef627346d5078ad72b8c398e1b14dfa95eb0f3dfaf6b13176a19bb57",
+      "checkpointflow/attempts.py": "7fe2d2161c59f678868f5a9dc10500d559a45a623d21525377c5bbe8f99a08fc",
+      "checkpointflow/backup.py": "a501031d8cc1dd2414bea6ef6239dc06ccbb2552773f60e2b06d43ba382bcb57",
+      "checkpointflow/baseline.py": "85b3af307508d702404013c42bea750acf5f0982d66caa6e4fa117956a10040e",
+      "checkpointflow/catalog.py": "a6926ea30bb3089553848abdaec13b8b2ff85c3ab51caea207b0cb3861716146",
+      "checkpointflow/cli.py": "94826ec136a376a4b840b14ef54d52e0636dfabf3ef4853c766fcd9f6c919afb",
+      "checkpointflow/diagnostics.py": "a1e671508252981e70f23f4a5a4d2fd9a716b29e21410293a1a53f0c31c9225b",
+      "checkpointflow/exporting.py": "ebf033792a298b233c27a9cacc9c60ce5573437db8dc12a7e3f5f40159e5acee",
+      "checkpointflow/fingerprints.py": "60f4addf3857611efe7abd4832850175293dbda907d0f748534d2b94cb8e58e7",
+      "checkpointflow/forking.py": "7ddda609a62772bd101c5ea7394c47ef6004731c321235d99e932cb345ae3879",
+      "checkpointflow/integrity.py": "768c05e12c50ec3d48627a8b9d3be7dec098afa4c25e4c744538a99a7e948554",
+      "checkpointflow/journal.py": "6da374d3a943711b74573b2a4a26766e81f17c9680811e1b303313ec04666f76",
+      "checkpointflow/lineage.py": "810370047f18dd789739631170809a27409cb500a22292b278ceaade6ca63fd1",
+      "checkpointflow/locking.py": "11a35975012d183fc2fd9bd1276daafb961d224f15d20ff8c241cb09aba23a70",
+      "checkpointflow/model.py": "c666254a69183eee073e28d9dd83ed1f78d2427096f261b5d39692e5df5bc6ef",
+      "checkpointflow/operations.py": "f1a153fe4bbb27e0aa41ca696a21ffeebb02a26b2f0892eb951ec3702039b703",
+      "checkpointflow/parallel.py": "f6df0d58fdf26cc8e9a530a8124b8d073406299c1fe918b4172df1858073be6b",
+      "checkpointflow/planner.py": "21d03e9a6f60dba47934fbc485fcc37cf173d25869729850459576590b30fab7",
+      "checkpointflow/retry.py": "7349ef651e42536758a9fddd701ed1eb4ab82335515d042a2616f30714164805",
+      "checkpointflow/runner.py": "16b8f9fd99c7a8c1ac6c876d2e1b661dca2bd34e32f92826a16ba60ea0eecf24",
+      "checkpointflow/snapshot.py": "32101bb06b2e8bc3e6aed85ee526f2f4b30ed077db7ae5061544537a39c122b7",
+      "checkpointflow/supersession.py": "795bee60dd5dddc916cc42eb06419c7da5f5e372638b6e47930a1d42e87a6f6a",
+      "tools/benchmark.py": "f8c8f13e4e824cb6329f72d16ff50b5dd2486349fb38fdba89d4c8702a7648d9",
+      "tools/benchmark_lineage.py": "92a52f8be708e18054259e50f5ea1c5cb987f84943c101ff4efde500a843f64f"
+    },
+    "sha256": "e4b49b6274cff08b2fe0e7241dc7a5e42b0da5813ff791174a5fa84eb4b50b1c"
+  },
+  "started_at": "2026-11-15T13:17:36.190360+00:00",
+  "status": "passed",
+  "summary": [
+    {
+      "count": 3,
+      "limit": 1,
+      "max_seconds": 0.003480600018519908,
+      "mean_seconds": 0.003164099995046854,
+      "median_seconds": 0.003096100001130253,
+      "min_seconds": 0.002915599965490401,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "limit": 1,
+      "max_seconds": 0.0031410999945364892,
+      "mean_seconds": 0.00306053333527719,
+      "median_seconds": 0.003035500005353242,
+      "min_seconds": 0.003005000005941838,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "limit": 100,
+      "max_seconds": 0.003568999993149191,
+      "mean_seconds": 0.0033258000233521066,
+      "median_seconds": 0.0032391000422649086,
+      "min_seconds": 0.0031693000346422195,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "limit": 100,
+      "max_seconds": 0.003425800008699298,
+      "mean_seconds": 0.003293400009473165,
+      "median_seconds": 0.003247499989811331,
+      "min_seconds": 0.0032069000299088657,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "limit": 1,
+      "max_seconds": 0.005503099993802607,
+      "mean_seconds": 0.005103333329316229,
+      "median_seconds": 0.004917799960821867,
+      "min_seconds": 0.004889100033324212,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "limit": 1,
+      "max_seconds": 0.00512340001296252,
+      "mean_seconds": 0.00488443336992835,
+      "median_seconds": 0.004830500052776188,
+      "min_seconds": 0.004699400044046342,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "limit": 100,
+      "max_seconds": 0.005061600008048117,
+      "mean_seconds": 0.004962400009389967,
+      "median_seconds": 0.0049214999889954925,
+      "min_seconds": 0.0049041000311262906,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "limit": 100,
+      "max_seconds": 0.005220200051553547,
+      "mean_seconds": 0.005041633363968383,
+      "median_seconds": 0.004954600008204579,
+      "min_seconds": 0.00495010003214702,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "limit": 1,
+      "max_seconds": 0.022676300024613738,
+      "mean_seconds": 0.022549266655308504,
+      "median_seconds": 0.02261529996758327,
+      "min_seconds": 0.022356199973728508,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "limit": 1,
+      "max_seconds": 0.02266870002495125,
+      "mean_seconds": 0.022444266670693953,
+      "median_seconds": 0.022356599976774305,
+      "min_seconds": 0.022307500010356307,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "limit": 100,
+      "max_seconds": 0.02302840002812445,
+      "mean_seconds": 0.022798766673076898,
+      "median_seconds": 0.022833600000012666,
+      "min_seconds": 0.022534299991093576,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "limit": 100,
+      "max_seconds": 0.022747499984689057,
+      "mean_seconds": 0.02270766665848593,
+      "median_seconds": 0.02270269999280572,
+      "min_seconds": 0.02267279999796301,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    }
+  ]
+}
