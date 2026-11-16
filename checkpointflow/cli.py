@@ -13,7 +13,7 @@ from .catalog import list_failures, list_runs
 from .diagnostics import diagnose_run
 from .exporting import export_run
 from .forking import ForkPreflightError, fork_cancelled_run
-from .integrity import check_run, preflight_run
+from .integrity import check_run, preflight_mapped_run, preflight_run
 from .journal import Journal, JournalError
 from .lineage import lineage_run
 from .locking import RunLockedError
@@ -109,6 +109,9 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--task", help="include inherited and local budget details for one task")
             command.add_argument("--verify-starts", action="store_true",
                                  help="stream local start payloads and verify consecutive lifetime attempt labels")
+        elif name == "preflight":
+            command.add_argument("--workdir", type=Path,
+                                 help="preview evidence in an existing target directory; does not change resume")
         elif name == "attempts":
             command.add_argument("--task", required=True, help="task identifier within the run")
             command.add_argument("--limit", type=int, default=100, help="return 1-1000 attempts (default: 100)")
@@ -152,7 +155,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "check":
             result = check_run(args.db, args.run_id)
         elif args.command == "preflight":
-            result = preflight_run(args.db, args.run_id)
+            result = (preflight_run(args.db, args.run_id) if args.workdir is None
+                      else preflight_mapped_run(args.db, args.run_id, args.workdir))
         elif args.command == "diagnose":
             result = diagnose_run(args.db, args.run_id)
         elif args.command == "lineage":

@@ -8,7 +8,7 @@ from .journal import Journal
 from .model import Task, WorkflowError
 from .operations import safe_path
 from .planner import plan
-from .snapshot import load_run_definition
+from .snapshot import load_mapped_definition, load_run_definition
 from .supersession import supersession_targets
 
 
@@ -190,6 +190,37 @@ def _apply_supersession(entry: dict, reader: Task, producer: Task, states: dict,
 def preflight_run(database: Path | str, run_id: str) -> dict:
     """Compare recorded outputs and input fingerprints with current files."""
     run, states, tasks, root = _read_integrity_snapshot(database, run_id)
+    return _preflight_report(run, states, tasks, root)
+
+
+def preflight_mapped_run(database: Path | str, run_id: str, workdir: Path | str) -> dict:
+    """Preview file evidence in an explicit root without changing any run.
+
+    The saved root is not resolved or read. This does not create an identity,
+    copy files, apply a mapping or authorize resume in the candidate directory.
+    """
+    database = Path(database)
+    if not database.is_file():
+        raise WorkflowError(f"journal does not exist: {database}")
+    with Journal(database, read_only=True) as journal:
+        run, states = journal.read_run_snapshot(run_id)
+    workflow, recorded, root = load_mapped_definition(run, workdir)
+    plan(workflow)
+    if set(states) != {task.id for task in workflow.tasks}:
+        raise WorkflowError("stored task checkpoints do not match the workflow")
+    try:
+        resolved_database = database.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise WorkflowError(f"cannot resolve journal path: {exc}") from exc
+    if resolved_database.is_relative_to(root) or root.is_relative_to(resolved_database):
+        raise WorkflowError("journal and mapped work directory must have separate paths")
+    report = _preflight_report(run, states, sorted(workflow.tasks, key=lambda task: task.id), root)
+    report["mapping"] = {"mode": "preview", "recorded_workdir": recorded, "target_workdir": str(root)}
+    return report
+
+
+def _preflight_report(run: dict, states: dict, tasks: list[Task], root: Path) -> dict:
+    """Compare one captured checkpoint set with one selected filesystem root."""
     dependents = {task.id: [] for task in tasks if task.op == "hash_file"}
     for task in tasks:
         for dependency in task.needs:
@@ -234,7 +265,7 @@ def preflight_run(database: Path | str, run_id: str) -> dict:
     statuses = (*_STATUSES, "retargeted") + (("superseded",) if targets else ())
     summary = _summarize(artifacts + inputs + declared_inputs, statuses)
     summary["unobserved_inputs"] = len(unobserved_inputs)
-    report = {"run_id": run_id, "status": run["status"], "digest": run["digest"],
+    report = {"run_id": run["id"], "status": run["status"], "digest": run["digest"],
               "ok": summary["checked"] == summary["ok"] + summary.get("superseded", 0), "artifacts": artifacts,
               "inputs": inputs, "unobserved_inputs": unobserved_inputs, "summary": summary}
     if has_declarations:

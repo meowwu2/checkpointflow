@@ -389,6 +389,25 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 为避免重建时丢失扩展，旧库的视图、触发器、runs 非自动索引及非标准表内约束会明确拒绝升级。
 升级前应停止仍在运行的旧版执行器，旧程序不会识别取消协议。
 
+## 在新目录预演备份文件证据
+
+停止原执行器、取得上节日志备份，并自行复制文件到新的目标目录后，可以只读核对：
+
+```sh
+python -c "import shutil; shutil.copytree('.local/demo/work','.local/mapped-work')"
+python -m checkpointflow preflight demo --db .local/backups/demo-copy.sqlite --workdir .local/mapped-work
+```
+
+目标须已存在且与日志分离。命令使用备份里的固定定义、历史相对路径及指纹，检查目标中的成功产物、输入声明和历史读取，
+复用已有改指/覆盖证据政策；原目录可以不可用。mapping.mode 为 preview，分别显示保存根标签和实际检查的目标位置。
+保存根可为 POSIX/Windows 绝对标签，文件名仍按当前宿主规则核验；这不提供跨平台执行保证。
+
+预演匹配退出 0，差异退出 1，配置错误退出 2；零证据仍须结合 summary.checked 和 unobserved_inputs 判断覆盖范围。
+它不复制文件或修改日志，不创建运行、升级旧库或改变 resume 的工作目录。
+随后的 resume 仍使用原快照目录；实际重定位创建与恢复政策尚待实现。
+Python API 为 `integrity.preflight_mapped_run(database, run_id, target)`，未指定 --workdir 的原预检 JSON 保持。
+详情见[异地目录只读预演](docs/design/0026-mapped-preflight-preview.md)。
+
 ## 导出单个运行记录
 
 ```sh
@@ -515,6 +534,7 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 - [显式有序覆盖的替代证据](docs/design/0023-explicit-input-supersession.md)
 - [可选的谱系开始编号核验](docs/design/0024-lineage-start-verification.md)
 - [谱系查询成本评估](docs/design/0025-lineage-query-measurement.md)
+- [异地目录只读证据预演](docs/design/0026-mapped-preflight-preview.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
