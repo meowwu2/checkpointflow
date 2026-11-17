@@ -245,7 +245,7 @@ python -m checkpointflow fork demo --run-id demo-next --db .local/demo/journal.s
 python -m checkpointflow resume demo-next --db .local/demo/journal.sqlite --preflight
 ```
 
-`fork` 要求源已确认取消，并强制核对已记录的成功输入、产物及显式声明的输入基线。新身份沿用同一日志、固定定义和工作目录，
+`fork` 要求源已确认取消，并强制核对已记录的成功输入、产物及显式声明的输入基线。省略 --workdir 时新身份沿用同一日志、固定定义和工作目录，
 复用成功检查点，继承所有累计尝试次数，其余步骤转为 pending。耗尽预算仍然有效，随后显式恢复目标即可继续。
 每个源在同一日志内只允许一个子运行，子运行取消后可继续派生，形成预算连续的链。
 
@@ -404,9 +404,30 @@ python -m checkpointflow preflight demo --db .local/backups/demo-copy.sqlite --w
 
 预演匹配退出 0，差异退出 1，配置错误退出 2；零证据仍须结合 summary.checked 和 unobserved_inputs 判断覆盖范围。
 它不复制文件或修改日志，不创建运行、升级旧库或改变 resume 的工作目录。
-随后的 resume 仍使用原快照目录；实际重定位创建与恢复政策尚待实现。
+随后的 resume 仍使用各自固定快照目录；若要应用映射，使用下方的显式新身份创建。
 Python API 为 `integrity.preflight_mapped_run(database, run_id, target)`，未指定 --workdir 的原预检 JSON 保持。
 详情见[异地目录只读预演](docs/design/0026-mapped-preflight-preview.md)。
+
+## 显式创建在新目录继续的身份
+
+停止原执行器并备份/复制文件后，在备份日志中显式准备取消源，再创建新身份：
+
+```sh
+python -m checkpointflow cancel demo --db .local/backups/demo-copy.sqlite
+python -m checkpointflow fork demo --run-id mapped-demo --db .local/backups/demo-copy.sqlite --workdir .local/mapped-work
+python -m checkpointflow resume mapped-demo --db .local/backups/demo-copy.sqlite --preflight --jobs 2
+```
+
+`fork --workdir` 要求源已确认取消、目标身份不存在、目标目录已存在。它在有序双运行锁内检查目标的历史文件/声明/覆盖证据，
+再原子创建新快照和来源；核验后源定义或检查点值变化会拒绝。旧根可不可用，也可为另一平台的绝对标签，文件操作仍遵循当前宿主规则。
+命令不复制文件或执行任务；源快照、检查点和事件保留。成功结果复用，其余任务 pending，所有尝试次数继承，耗尽预算不会重置。
+
+`forking.fork_mapped_run` 是对应 Python API。返回 fork.mapping 标明源/目标根，run_forked 的来源版本为 2，lineage 映射节点也显示 mapping。
+省略 --workdir 仍产生版本 1，旧 JSON 保持；同日志两种派生共享单子约束。schema 仍为 3、导出仍为 1，新程序可读旧来源，
+仅支持版本 1 来源的旧程序不能完整审计/派生含版本 2 的日志。真实 v1/v2 库须先显式 cancel，直接映射拒绝且不升级。
+
+未观测输入和零证据保持原有信息边界。文件核验后仍可能变化，运行锁不覆盖其他日志副本或独立工作流；调用方负责避免并发写入相同目录。
+详情见[显式映射派生与兼容](docs/design/0027-explicit-mapped-forks.md)。
 
 ## 导出单个运行记录
 
@@ -535,6 +556,7 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 - [可选的谱系开始编号核验](docs/design/0024-lineage-start-verification.md)
 - [谱系查询成本评估](docs/design/0025-lineage-query-measurement.md)
 - [异地目录只读证据预演](docs/design/0026-mapped-preflight-preview.md)
+- [显式映射派生与兼容](docs/design/0027-explicit-mapped-forks.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

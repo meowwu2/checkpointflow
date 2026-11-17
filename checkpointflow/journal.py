@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import json
 import math
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import sqlite3
 import stat
 import time
@@ -91,16 +91,28 @@ def _decode_json(value: str, *, unique_keys: bool = False) -> object:
         raise JournalError(f"Invalid JSON in journal: {exc}") from exc
 
 
+def _validate_mapping_roots(value: object) -> dict:
+    if not isinstance(value, dict) or set(value) != {"source_workdir", "target_workdir"}:
+        raise JournalError("Invalid mapped fork provenance")
+    for root in value.values():
+        if (not isinstance(root, str) or not root or "\0" in root
+                or not (PurePosixPath(root).is_absolute() or PureWindowsPath(root).is_absolute())):
+            raise JournalError("Invalid mapped fork work directory")
+    return value
+
+
 def _decode_fork_provenance(value: str) -> dict:
-    """Decode the exact version-one fork record shared by creation and reads."""
+    """Decode exact v1 same-root or v2 explicitly mapped fork provenance."""
     payload = _decode_json(value)
     required = {"format_version", "source_run_id", "attempt_policy",
                 "reused_tasks", "inherited_attempts"}
+    if isinstance(payload, dict) and type(payload.get("format_version")) is int and payload["format_version"] == 2:
+        required = required | {"mapping"}
     if not isinstance(payload, dict) or set(payload) != required:
         raise JournalError("Invalid fork provenance in journal")
     reused = payload["reused_tasks"]
     inherited = payload["inherited_attempts"]
-    if (type(payload["format_version"]) is not int or payload["format_version"] != 1
+    if (type(payload["format_version"]) is not int or payload["format_version"] not in (1, 2)
             or not isinstance(payload["source_run_id"], str) or not payload["source_run_id"]
             or payload["attempt_policy"] != "inherit"
             or not isinstance(reused, list)
@@ -112,6 +124,8 @@ def _decode_fork_provenance(value: str) -> dict:
                    for task_id, attempts in inherited.items())
             or not set(reused) <= set(inherited)):
         raise JournalError("Invalid fork provenance in journal")
+    if payload["format_version"] == 2:
+        _validate_mapping_roots(payload["mapping"])
     return payload
 
 
@@ -468,6 +482,23 @@ class Journal:
             self._event(connection, run_id, "run_created", payload={"digest": workflow_digest})
 
     def fork_cancelled_run(self, source_run_id: str, target_run_id: str) -> None:
+        """Create a same-root v1 fork; the caller verifies locks and files."""
+        self._fork_cancelled_run(source_run_id, target_run_id)
+
+    def fork_mapped_run(self, source_run_id: str, target_run_id: str, workdir: str, *,
+                        expected_source: dict, expected_states: dict) -> None:
+        """Create a v2 mapped fork bound to the caller's verified snapshot."""
+        if (not isinstance(workdir, str) or not workdir or "\0" in workdir
+                or not Path(workdir).is_absolute()):
+            raise JournalError("Mapped fork target workdir must be absolute")
+        if not isinstance(expected_source, dict) or not isinstance(expected_states, dict):
+            raise JournalError("Mapped fork requires a verified source snapshot")
+        self._fork_cancelled_run(source_run_id, target_run_id, mapped_workdir=workdir,
+                                 expected_source=expected_source, expected_states=expected_states)
+
+    def _fork_cancelled_run(self, source_run_id: str, target_run_id: str, *,
+                            mapped_workdir: str | None = None, expected_source: dict | None = None,
+                            expected_states: dict | None = None) -> None:
         """Create one evidence-reusing child while inheriting lifetime attempts.
 
         The caller holds both run locks and has checked pinned identity and
@@ -505,9 +536,29 @@ class Journal:
                     raise JournalError("Invalid cancelled source checkpoints")
                 if row["status"] == "succeeded":
                     _decode_json(row["result_json"])
+            target_snapshot = source["workflow_json"]
+            mapping = None
+            if mapped_workdir is not None:
+                actual_source = {"id": source["id"], "digest": source["workflow_digest"],
+                                 "workflow_json": source["workflow_json"], "status": source["status"],
+                                 "cancel_requested": self._cancel_requested(source)}
+                actual_states = {row["task_id"]: {
+                    "status": row["status"], "attempts": row["attempts"],
+                    "result": _decode_json(row["result_json"]) if row["result_json"] is not None else None,
+                    "error": row["error"],
+                } for row in rows}
+                if actual_source != expected_source or _encode_json(actual_states) != _encode_json(expected_states):
+                    raise JournalError("Mapped fork source changed after file verification")
+                snapshot = _decode_json(source["workflow_json"])
+                if (not isinstance(snapshot, dict) or set(snapshot) != {"workflow", "workdir"}
+                        or not isinstance(snapshot["workflow"], dict)):
+                    raise JournalError("Invalid mapped fork source snapshot")
+                mapping = _validate_mapping_roots({"source_workdir": snapshot["workdir"],
+                                                   "target_workdir": mapped_workdir})
+                target_snapshot = _encode_json({**snapshot, "workdir": mapped_workdir})
             connection.execute(
                 "INSERT INTO runs (id, workflow_digest, workflow_json, status) VALUES (?, ?, ?, 'running')",
-                (target_run_id, source["workflow_digest"], source["workflow_json"]),
+                (target_run_id, source["workflow_digest"], target_snapshot),
             )
             connection.executemany(
                 "INSERT INTO tasks (run_id, task_id, position, status, attempts, result_json, error, "
@@ -518,11 +569,15 @@ class Journal:
             )
             self._event(connection, target_run_id, "run_created",
                         payload={"digest": source["workflow_digest"]})
-            self._event(connection, target_run_id, "run_forked", payload={
-                "format_version": 1, "source_run_id": source_run_id, "attempt_policy": "inherit",
+            provenance = {
+                "format_version": 1 if mapping is None else 2, "source_run_id": source_run_id,
+                "attempt_policy": "inherit",
                 "reused_tasks": sorted(row["task_id"] for row in rows if row["status"] == "succeeded"),
                 "inherited_attempts": {row["task_id"]: row["attempts"] for row in rows},
-            })
+            }
+            if mapping is not None:
+                provenance["mapping"] = mapping
+            self._event(connection, target_run_id, "run_forked", payload=provenance)
 
     def get_run(self, run_id: str) -> dict:
         """Return the immutable workflow identity and current run status."""

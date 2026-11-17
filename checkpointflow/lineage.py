@@ -134,6 +134,8 @@ def lineage_run(
                        "inconsistent_tasks": inconsistent},
             "task": selected_task, "consistent": inconsistent == 0,
         })
+        if fork is not None and fork["payload"]["format_version"] == 2:
+            runs[-1]["mapping"] = fork["payload"]["mapping"]
         if verify_starts:
             audits = node["start_audit"].values()
             first = min((audit["first_issue"] for audit in audits if audit["first_issue"] is not None),

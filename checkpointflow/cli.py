@@ -12,7 +12,7 @@ from .baseline import capture_inputs
 from .catalog import list_failures, list_runs
 from .diagnostics import diagnose_run
 from .exporting import export_run
-from .forking import ForkPreflightError, fork_cancelled_run
+from .forking import ForkPreflightError, fork_cancelled_run, fork_mapped_run
 from .integrity import check_run, preflight_mapped_run, preflight_run
 from .journal import Journal, JournalError
 from .lineage import lineage_run
@@ -76,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     forking.add_argument("source_run_id")
     forking.add_argument("--run-id", required=True, help="new run identity; attempts are inherited")
     forking.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
+    forking.add_argument("--workdir", type=Path,
+                         help="explicitly map a new identity to this verified existing directory")
     for name, help_text in (
         ("resume", "continue a stored run after failure or interruption"),
         ("cancel", "request durable cancellation at a safe execution boundary"),
@@ -147,7 +149,8 @@ def main(argv: list[str] | None = None) -> int:
             result = list_failures(args.db, limit=args.limit, after=after,
                                    run_status=args.run_status, error_limit=args.error_limit)
         elif args.command == "fork":
-            result = fork_cancelled_run(args.db, args.source_run_id, args.run_id)
+            result = (fork_cancelled_run(args.db, args.source_run_id, args.run_id) if args.workdir is None
+                      else fork_mapped_run(args.db, args.source_run_id, args.run_id, args.workdir))
         elif args.command == "resume":
             result = resume_run(args.db, args.run_id, jobs=args.jobs, preflight=args.preflight)
         elif args.command == "cancel":
