@@ -389,6 +389,26 @@ python -m checkpointflow check demo --db .local/backups/demo-copy.sqlite
 为避免重建时丢失扩展，旧库的视图、触发器、runs 非自动索引及非标准表内约束会明确拒绝升级。
 升级前应停止仍在运行的旧版执行器，旧程序不会识别取消协议。
 
+## 审阅日志里的文件清单
+
+```sh
+python -m checkpointflow manifest demo --db .local/backups/demo-copy.sqlite
+```
+
+清单从同一只读快照整理成功 hash_file/write_json/collect 的历史相对路径、大小、SHA-256 和来源任务。
+files 中同一路径的不同历史指纹保留为多个 versions；它们不按时间排序，也不会替用户选择最新内容。
+未成功读取列入 unobserved_inputs（声明 expected 与读取证据分开），尚未成功输出列入 unobserved_outputs。
+显式 superseded_by 仅列为未核对关系，当前目标仍要用 preflight 核验。references.attempts 是累计次数，可包含派生继承。
+
+可重复 --task ID 只选择指定文件任务，或使用 Python manifest.build_manifest 的 task_ids 参数传入任务 ID 元组。
+默认选择全部已知文件任务，最多 1000 个；超量须缩小选择，不静默截断。结果元数据每条最多 16 KiB UTF-8，
+SQL 另设存储编码守卫；固定定义、身份/声明和全部任务元数据不受这个结果载荷上限限制。
+
+命令不读取工作目录内容、事件或错误正文，旧目录不可用时也能生成；scope.files_checked 始终为 false。
+有效清单即退出 0，多个版本、零文件或 complete_file_tasks 都不代表完整备份或当前文件匹配，配置/日志错误退出 2。
+历史路径是 POSIX 相对标签，须经当前宿主校验才能用于复制；清单不会复制文件、覆盖目的地、升级旧库或创建运行。
+详情见[历史文件证据清单](docs/design/0028-recorded-file-manifests.md)。
+
 ## 在新目录预演备份文件证据
 
 停止原执行器、取得上节日志备份，并自行复制文件到新的目标目录后，可以只读核对：
@@ -557,6 +577,7 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 - [谱系查询成本评估](docs/design/0025-lineage-query-measurement.md)
 - [异地目录只读证据预演](docs/design/0026-mapped-preflight-preview.md)
 - [显式映射派生与兼容](docs/design/0027-explicit-mapped-forks.md)
+- [只读历史文件证据清单](docs/design/0028-recorded-file-manifests.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
