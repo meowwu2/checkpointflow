@@ -12,6 +12,7 @@ from .baseline import capture_inputs
 from .catalog import list_failures, list_runs
 from .diagnostics import diagnose_run
 from .exporting import export_run
+from .filecheck import verify_files
 from .forking import ForkPreflightError, fork_cancelled_run, fork_mapped_run
 from .integrity import check_run, preflight_mapped_run, preflight_run
 from .journal import Journal, JournalError
@@ -90,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         ("check", "verify recorded output artifacts without changing the run"),
         ("preflight", "compare recorded input and output fingerprints without resuming the run"),
         ("manifest", "inventory recorded file fingerprints without accessing the work directory"),
+        ("verify-files", "check explicit successful task file versions in an existing candidate directory"),
         ("export", "export one consistent run definition, checkpoints and history as JSON"),
     ):
         command = commands.add_parser(name, help=help_text)
@@ -116,6 +118,9 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "preflight":
             command.add_argument("--workdir", type=Path,
                                  help="preview evidence in an existing target directory; does not change resume")
+        elif name == "verify-files":
+            command.add_argument("--task", action="append", required=True, help="choose successful checkpoint versions by task id")
+            command.add_argument("--workdir", type=Path, required=True, help="existing candidate directory; no files are copied")
         elif name == "manifest":
             command.add_argument("--task", action="append", help="select a file task; repeat for up to 1000 tasks")
         elif name == "attempts":
@@ -174,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
                                      limit=args.limit, after=args.after, through=args.through)
         elif args.command == "backup":
             result = backup_journal(args.db, args.output)
+        elif args.command == "verify-files":
+            result = verify_files(args.db, args.run_id, args.workdir, task_ids=tuple(args.task))
         elif args.command == "manifest":
             result = build_manifest(args.db, args.run_id, task_ids=None if args.task is None else tuple(args.task))
         elif args.command == "export":
@@ -192,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     result = {"run_id": args.run_id, "events": journal.events(args.run_id)}
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
-        if args.command in ("check", "preflight", "lineage"):
+        if args.command in ("check", "preflight", "lineage", "verify-files"):
             return 0 if result["ok"] else 1
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130

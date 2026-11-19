@@ -409,6 +409,28 @@ SQL 另设存储编码守卫；固定定义、身份/声明和全部任务元数
 历史路径是 POSIX 相对标签，须经当前宿主校验才能用于复制；清单不会复制文件、覆盖目的地、升级旧库或创建运行。
 详情见[历史文件证据清单](docs/design/0028-recorded-file-manifests.md)。
 
+## 按成功任务显式核对文件版本
+
+在上面的覆盖示例中，writer 和 reader 指向同一路径的不同历史版本，可分别核对：
+
+```sh
+python -m checkpointflow verify-files replaced --db .local/supersession/journal.sqlite --workdir .local/supersession/work --task writer
+python -m checkpointflow verify-files replaced --db .local/supersession/journal.sqlite --workdir .local/supersession/work --task reader
+```
+
+生产版本仍在时，第一个命令退出 0，第二个因旧输入字节不匹配而退出 1。可把 --workdir 换成自行复制的候选目录。
+--task 和 --workdir 均必填，任务必须有成功文件记录；可重复选择不同路径或同一版本的多个来源。
+同一路径要求不同指纹的组合退出 2，不按 manifest 的版本排序挑选最新，也不把未成功任务的 expected 当成读取证据。
+Python API 是 filecheck.verify_files(database, run_id, workdir, task_ids=("writer",))。
+
+报告保留历史指纹与来源，显示当前解析位置和观察，区分缺失、漂移、非常规、不可读、非法和改指。
+同字节改指到另一路径也会拒绝且不读取内容；宿主不兼容的历史名称是配置错误，旧保存根不会被读取。
+它按历史已解析路径核对候选文件，不重新解析原声明别名；scope.declared_paths_checked/execution_admission 均为 false。
+即使旧版本匹配或全部所选文件匹配，完整 preflight 仍可拒绝，superseded_by 仍须独立核对。
+
+这是只读复制参考，不复制文件、取运行锁、应用映射或更改预算。日志证据与逐文件观察有时点边界，后续文件仍可能变化。
+详情见[显式检查点文件版本核对](docs/design/0029-selected-checkpoint-file-versions.md)。
+
 ## 在新目录预演备份文件证据
 
 停止原执行器、取得上节日志备份，并自行复制文件到新的目标目录后，可以只读核对：
@@ -578,6 +600,7 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 - [异地目录只读证据预演](docs/design/0026-mapped-preflight-preview.md)
 - [显式映射派生与兼容](docs/design/0027-explicit-mapped-forks.md)
 - [只读历史文件证据清单](docs/design/0028-recorded-file-manifests.md)
+- [显式检查点文件版本核对](docs/design/0029-selected-checkpoint-file-versions.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
