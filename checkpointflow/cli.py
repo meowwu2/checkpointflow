@@ -10,6 +10,7 @@ from .attempts import report_attempts
 from .backup import backup_journal
 from .baseline import capture_inputs
 from .catalog import list_failures, list_runs
+from .copying import FileCopyError, FileCopyInterrupted, copy_files
 from .diagnostics import diagnose_run
 from .exporting import export_run
 from .filecheck import verify_files
@@ -92,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         ("preflight", "compare recorded input and output fingerprints without resuming the run"),
         ("manifest", "inventory recorded file fingerprints without accessing the work directory"),
         ("verify-files", "check explicit successful task file versions in an existing candidate directory"),
+        ("copy-files", "copy explicit successful file versions to a new directory without overwriting"),
         ("export", "export one consistent run definition, checkpoints and history as JSON"),
     ):
         command = commands.add_parser(name, help=help_text)
@@ -118,6 +120,10 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "preflight":
             command.add_argument("--workdir", type=Path,
                                  help="preview evidence in an existing target directory; does not change resume")
+        elif name == "copy-files":
+            command.add_argument("--task", action="append", required=True, help="choose successful file versions by task id")
+            command.add_argument("--workdir", type=Path, required=True, help="existing source directory")
+            command.add_argument("--output", type=Path, required=True, help="new output directory; parent must exist")
         elif name == "verify-files":
             command.add_argument("--task", action="append", required=True, help="choose successful checkpoint versions by task id")
             command.add_argument("--workdir", type=Path, required=True, help="existing candidate directory; no files are copied")
@@ -179,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
                                      limit=args.limit, after=args.after, through=args.through)
         elif args.command == "backup":
             result = backup_journal(args.db, args.output)
+        elif args.command == "copy-files":
+            result = copy_files(args.db, args.run_id, args.workdir, args.output, task_ids=tuple(args.task))
         elif args.command == "verify-files":
             result = verify_files(args.db, args.run_id, args.workdir, task_ids=tuple(args.task))
         elif args.command == "manifest":
@@ -204,6 +212,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130
         return 1 if args.command in ("run", "resume") and result.get("status") == "failed" else 0
+    except (FileCopyError, FileCopyInterrupted) as exc:
+        print(json.dumps({"error": str(exc), "type": type(exc).__name__, "copy": exc.report},
+                         ensure_ascii=True, allow_nan=False), file=sys.stderr)
+        return 130 if isinstance(exc, FileCopyInterrupted) else 1
     except (ResumePreflightError, ForkPreflightError) as exc:
         print(json.dumps({"error": str(exc), "type": type(exc).__name__, "preflight": exc.report},
                          ensure_ascii=True, allow_nan=False), file=sys.stderr)

@@ -431,6 +431,27 @@ Python API 是 filecheck.verify_files(database, run_id, workdir, task_ids=("writ
 这是只读复制参考，不复制文件、取运行锁、应用映射或更改预算。日志证据与逐文件观察有时点边界，后续文件仍可能变化。
 详情见[显式检查点文件版本核对](docs/design/0029-selected-checkpoint-file-versions.md)。
 
+## 复制所选版本到全新目录
+
+```sh
+python -m checkpointflow copy-files replaced --db .local/supersession/journal.sqlite --workdir .local/supersession/work --output .local/supersession/copied --task writer
+python -m checkpointflow verify-files replaced --db .local/supersession/journal.sqlite --workdir .local/supersession/copied --task writer
+```
+
+copy-files 只复制明确选择的成功版本，示例只包含 writer；需要其他成功文件时应明确加入对应 --task。
+NEW 输出目录必须不存在且父目录已存在，已有文件、空目录或失败目录都拒绝，不覆盖。输出须与当前源目录和日志分离。
+Python API 为 copying.copy_files(database, run_id, workdir, output, task_ids=("writer",))。
+
+每个文件先核对源，复制时重新验证实际字节和身份，暂存 flush/fsync 后独立核对，再以不覆盖方式发布并复核最终文件。
+复制内容不保留权限/mtime/链接拓扑，不改变原日志、运行或累计次数，也不自动复制未选择文件。
+它是分文件发布：后续失败会保留已核对前缀、未完成暂存和目录，不会递归删除或回滚整个输出。
+成功 0（清理失败可能带 warnings）；来源或复制失败 1，stderr.copy 带 output_created/phase 和逐文件 published/verified；
+配置/占用错误 2，中断 130。published=null 表示接受情况不确定，不能据此删除目标；失败后请保管输出，另选新目录重试。
+
+复制成功不是完整备份或恢复准入，旧版本复制也可能无法通过完整 preflight。完整日志另用 backup，恢复仍遵守取消源与显式映射政策。
+调用方应停止原执行器并避免并发改写源/输出目录；当前没有目录级原子发布或跨文件快照保证。
+详情见[所选文件复制与分文件发布](docs/design/0030-selected-file-copy-publication.md)。
+
 ## 在新目录预演备份文件证据
 
 停止原执行器、取得上节日志备份，并自行复制文件到新的目标目录后，可以只读核对：
@@ -601,6 +622,7 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 - [显式映射派生与兼容](docs/design/0027-explicit-mapped-forks.md)
 - [只读历史文件证据清单](docs/design/0028-recorded-file-manifests.md)
 - [显式检查点文件版本核对](docs/design/0029-selected-checkpoint-file-versions.md)
+- [所选文件复制与保守发布](docs/design/0030-selected-file-copy-publication.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
