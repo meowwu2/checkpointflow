@@ -8,6 +8,7 @@ Keep all samples; never overwrite an existing experiment directory.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -99,6 +100,70 @@ def _fixture(directory: Path, unrelated: int, depth: int, tasks: int, attempts: 
             "logical_events_sha256": logical.hexdigest(), "creation_seconds": creation_seconds, "query_plans": plans}
 
 
+# Experimental DDL only: never applied to the source fixture or a user journal.
+_INDEX_ARMS = {
+    "baseline": None,
+    "kind_seq": "CREATE INDEX lineage_bench_kind_seq ON events(kind, seq)",
+    "forks_only": "CREATE INDEX lineage_bench_forks_seq ON events(seq) WHERE kind='run_forked'",
+}
+
+
+def _data_identity(connection) -> dict:
+    """Hash every fixture table value, including saved definitions and times."""
+    digest = sha256()
+    for table, order in (("runs", "id COLLATE BINARY"), ("tasks", "run_id COLLATE BINARY, task_id COLLATE BINARY"),
+                         ("events", "seq"), ("sqlite_sequence", "name")):
+        digest.update(_json_bytes(table))
+        for row in connection.execute(f"SELECT * FROM {table} ORDER BY {order}"):
+            digest.update(_json_bytes(list(row)))
+    schema = [list(row) for row in connection.execute(
+        "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE type != 'index' ORDER BY type,name")]
+    return {"tables_sha256": digest.hexdigest(), "non_index_schema_sha256": sha256(_json_bytes(schema)).hexdigest(),
+            "user_version": connection.execute("PRAGMA user_version").fetchone()[0]}
+
+
+def _index_copy(source: Path, directory: Path, arm: str) -> tuple[Path, dict]:
+    """SQLite backup to a new owned directory; retain it on any failure."""
+    ddl = _INDEX_ARMS[arm]
+    directory.mkdir()
+    database = directory / "journal.sqlite"
+    with database.open("xb"):
+        pass
+    with closing(sqlite3.connect(source.as_uri()+"?mode=ro", uri=True)) as reader, \
+            closing(sqlite3.connect(database)) as writer:
+        original = _data_identity(reader)
+        started = perf_counter()
+        reader.backup(writer)
+        backup_seconds = perf_counter()-started
+        _require(_data_identity(writer) == original, "backup preserves every table value, non-index schema and version")
+        before_pages = writer.execute("PRAGMA page_count").fetchone()[0]
+        build_seconds = 0.0
+        if ddl is not None:
+            started = perf_counter()
+            writer.execute(ddl)
+            writer.commit()
+            build_seconds = perf_counter()-started
+        _require(_data_identity(writer) == original, "index build preserves every table value, non-index schema and version")
+        metadata = {"index_arm": arm, "ddl": ddl, "backup_seconds": backup_seconds, "index_build_seconds": build_seconds,
+                    "page_size": writer.execute("PRAGMA page_size").fetchone()[0], "pages_before_index": before_pages,
+                    "pages_after_index": writer.execute("PRAGMA page_count").fetchone()[0], "data_identity": original}
+    # Plans use the exact production SQL, without hints or ANALYZE.
+    with Journal(database, read_only=True) as reader:
+        connection = reader._db()
+        queries = {
+            "parents": ("SELECT seq,task_id,payload_json FROM events WHERE run_id=? AND kind='run_forked' ORDER BY seq LIMIT 2", ("focus-000",)),
+            "children": ("SELECT seq,run_id,task_id,payload_json FROM events WHERE kind='run_forked' ORDER BY seq", ()),
+            "starts": ("SELECT seq,task_id,payload_json FROM events WHERE run_id=? AND kind='task_started' ORDER BY seq", ("focus-000",)),
+            "start_counts": ("SELECT task_id,COUNT(*) AS started FROM events WHERE run_id=? AND kind='task_started' GROUP BY task_id", ("focus-000",)),
+        }
+        metadata["query_plans"] = {name: [list(row) for row in connection.execute("EXPLAIN QUERY PLAN "+sql, args)]
+                                   for name, (sql, args) in queries.items()}
+    metadata["database_bytes"] = database.stat().st_size
+    metadata["database_sha256"] = sha256(database.read_bytes()).hexdigest()
+    metadata["checks"] = {"backup_data_preserved": True, "index_data_preserved": True}
+    return database, metadata
+
+
 def _work(database: Path, run_id: str, limit: int, verify: bool, metrics: dict) -> dict:
     """Instrument a separate real query; never use this call's wall time."""
     original_fork = journal_module._decode_fork_provenance
@@ -170,7 +235,9 @@ def _validate(report: dict, fixture: dict, limit: int, tasks: int, attempts: int
 
 
 def run_benchmark(output: Path | str, *, unrelated=(0,100,1000), depth=4, tasks=3,
-                  attempts=2, limits=(1,100), repeats=3, seed=20261115) -> dict:
+                  attempts=2, limits=(1,100), repeats=3, seed=20261115, compare_indexes=False) -> dict:
+    if type(compare_indexes) is not bool:
+        raise ValueError("compare_indexes must be a boolean")
     unrelated = _integers(unrelated, "unrelated", 0, 5000)
     limits = _integers(limits, "limits", 1, 100)
     _integer(depth, "depth", 1, 100)
@@ -197,6 +264,16 @@ def run_benchmark(output: Path | str, *, unrelated=(0,100,1000), depth=4, tasks=
                 "order": "limits in order, paired modes alternate each repetition; plain query then instrumented query; OS caches not flushed, no discarded warm-ups",
                 "scope": "node limit is not SQL/payload bound; no memory/throughput guarantee; instrumentation does not time production speed; no source/index/schema change"},
               "fixtures": [], "samples": []}
+    if compare_indexes:
+        report["format_version"] = 2
+        report["parameters"]["compare_indexes"] = True
+        report["method"].update(
+            copies="each arm uses a fresh SQLite backup of the same stopped fixture; only candidate DDL differs; source and query copies retain their bytes",
+            indexes="baseline, events(kind,seq), partial events(seq) WHERE kind='run_forked'; build outside query timings; no hints or ANALYZE; table/non-index schema/version hashes compared",
+            order="limits in order; modes alternate each repeat; index arm order rotates by repetition; plain then separate instrumented query per arm; all samples retained, no cache flushing or warm-up exclusion",
+            equivalence="exact complete report hash across arms and repetitions for each mode/limit; normalized report across modes and scales; all unrelated fork payloads still decoded",
+            scope="stopped read workload only; added pages and build time are not live write cost, memory, physical IO or throughput; candidate DDL is experimental, production schema/indexes unchanged")
+    summary_keys = ("unrelated", "limit", "verify_starts") + (("index_arm",) if compare_indexes else ())
     scope, since = {"kind": "source_identity"}, perf_counter()
     def begin(context):
         nonlocal scope, since
@@ -204,11 +281,11 @@ def run_benchmark(output: Path | str, *, unrelated=(0,100,1000), depth=4, tasks=
     def finish(status):
         report["status"] = status
         report["finished_at"] = datetime.now(timezone.utc).isoformat()
-        report["summary"] = _summaries([s for s in report["samples"] if s["status"] == "passed"], ("unrelated", "limit", "verify_starts"))
+        report["summary"] = _summaries([s for s in report["samples"] if s["status"] == "passed"], summary_keys)
         _write_json(output / "report.json", report)
     try:
         report["source_identity"] = _identity()
-        reference = {}
+        reference, exact_reference = {}, {}
         for size in unrelated:
             begin({"kind": "fixture", "unrelated": size})
             fixture = _fixture(output/f"unrelated-{size}", size, depth, tasks, attempts, seed)
@@ -216,36 +293,63 @@ def run_benchmark(output: Path | str, *, unrelated=(0,100,1000), depth=4, tasks=
             record["unrelated"] = size
             report["fixtures"].append(record)
             before = sha256(fixture["database"].read_bytes()).hexdigest()
+            databases = {"source": fixture["database"]}
+            if compare_indexes:
+                databases = {}
+                record["index_copies"] = []
+                for arm in _INDEX_ARMS:
+                    begin({"kind": "index_build", "unrelated": size, "index_arm": arm})
+                    database, metadata = _index_copy(fixture["database"], fixture["database"].parent/arm, arm)
+                    databases[arm] = database
+                    record["index_copies"].append(metadata)
             for limit in limits:
                 for repeat in range(1,repeats+1):
                     for verify in ((False,True) if repeat%2 else (True,False)):
-                        begin({"kind": "query", "unrelated": size, "limit": limit, "repeat": repeat, "verify_starts": verify})
-                        started = perf_counter()
-                        result = lineage_module.lineage_run(fixture["database"], fixture["selected"][-1], limit=limit,
-                                                            task_id="task_0000", verify_starts=verify)
-                        seconds = perf_counter()-started
-                        sample = {"unrelated": size, "limit": limit, "repeat": repeat, "verify_starts": verify,
-                                  "status": "measured", "timings_seconds": {"lineage": seconds}}
-                        report["samples"].append(sample)
-                        _validate(result, fixture, limit, tasks, attempts, verify)
-                        normalized = sha256(_json_bytes(_base(result))).hexdigest()
-                        _require(reference.get(limit,normalized) == normalized, "both modes and repetitions agree")
-                        reference[limit] = normalized
-                        metrics = {"progress_interval": 100, "sqlite_progress_callbacks": 0, "sql_statements": 0,
-                                   "fork_payload_decodes": 0, "fork_payload_utf8_bytes": 0,
-                                   "start_payload_decodes": 0, "start_payload_utf8_bytes": 0}
-                        sample["work"] = metrics
-                        instrumented = _work(fixture["database"], fixture["selected"][-1], limit, verify, metrics)
-                        _require(instrumented == result, "instrumentation preserves exact report")
-                        nodes = min(limit,depth)
-                        _require(metrics["fork_payload_decodes"] >= fixture["counts"]["forks"], "all fork payloads including unrelated sources are decoded")
-                        _require(metrics["start_payload_decodes"] == (nodes*tasks*attempts if verify else 0), "start decoding is opt-in and scoped")
-                        sample.update(status="passed", result_sha256=sha256(_json_bytes(result)).hexdigest(),
-                                      normalized_sha256=normalized, returned_nodes=nodes,
-                                      checks={"expected_ancestry_budget": True, "cross_mode_equivalence": True, "instrumented_equivalence": True,
-                                              "full_fork_decode_lower_bound": True, "opt_in_start_decode_count": True})
+                        arms = list(databases)
+                        offset = (repeat-1) % len(arms)
+                        for arm in arms[offset:]+arms[:offset]:
+                            context = {"kind": "query", "unrelated": size, "limit": limit, "repeat": repeat, "verify_starts": verify}
+                            if compare_indexes:
+                                context["index_arm"] = arm
+                            begin(context)
+                            started = perf_counter()
+                            result = lineage_module.lineage_run(databases[arm], fixture["selected"][-1], limit=limit,
+                                                                task_id="task_0000", verify_starts=verify)
+                            seconds = perf_counter()-started
+                            sample = {"unrelated": size, "limit": limit, "repeat": repeat, "verify_starts": verify,
+                                      "status": "measured", "timings_seconds": {"lineage": seconds}}
+                            if compare_indexes:
+                                sample["index_arm"] = arm
+                            report["samples"].append(sample)
+                            exact = sha256(_json_bytes(result)).hexdigest()
+                            _require(exact_reference.get((limit,verify),exact) == exact, "index arms and repetitions preserve exact report")
+                            exact_reference[limit,verify] = exact
+                            _validate(result, fixture, limit, tasks, attempts, verify)
+                            normalized = sha256(_json_bytes(_base(result))).hexdigest()
+                            _require(reference.get(limit,normalized) == normalized, "both modes and repetitions agree")
+                            reference[limit] = normalized
+                            metrics = {"progress_interval": 100, "sqlite_progress_callbacks": 0, "sql_statements": 0,
+                                       "fork_payload_decodes": 0, "fork_payload_utf8_bytes": 0,
+                                       "start_payload_decodes": 0, "start_payload_utf8_bytes": 0}
+                            sample["work"] = metrics
+                            instrumented = _work(databases[arm], fixture["selected"][-1], limit, verify, metrics)
+                            _require(instrumented == result, "instrumentation preserves exact report")
+                            nodes = min(limit,depth)
+                            _require(metrics["fork_payload_decodes"] >= fixture["counts"]["forks"], "all fork payloads including unrelated sources are decoded")
+                            _require(metrics["start_payload_decodes"] == (nodes*tasks*attempts if verify else 0), "start decoding is opt-in and scoped")
+                            sample.update(status="passed", result_sha256=exact,
+                                          normalized_sha256=normalized, returned_nodes=nodes,
+                                          checks={"expected_ancestry_budget": True, "cross_mode_equivalence": True, "instrumented_equivalence": True,
+                                                  "full_fork_decode_lower_bound": True, "opt_in_start_decode_count": True})
+                            if compare_indexes:
+                                sample["checks"]["index_arm_equivalence"] = True
             _require(sha256(fixture["database"].read_bytes()).hexdigest() == before, "query preserves database bytes")
             record["read_only_bytes_preserved"] = True
+            if compare_indexes:
+                for metadata in record["index_copies"]:
+                    database = databases[metadata["index_arm"]]
+                    _require(sha256(database.read_bytes()).hexdigest() == metadata["database_sha256"], "queries preserve index copy bytes")
+                    metadata["checks"]["query_bytes_preserved"] = True
     except BaseException as exc:
         report["failure"] = {"scope": scope, "elapsed_seconds": perf_counter()-since,
                              "error": {"type": type(exc).__name__, "message": str(exc)}}
@@ -268,14 +372,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limits",type=int,nargs="+",default=[1,100])
     parser.add_argument("--repeats",type=int,default=3)
     parser.add_argument("--seed",type=int,default=20261115)
+    parser.add_argument("--compare-indexes",action="store_true",help="compare baseline and experimental indexes on stopped copies; never index the source")
     args = parser.parse_args(argv)
     try:
         result = run_benchmark(args.output, unrelated=args.unrelated,depth=args.depth,tasks=args.tasks,
-                               attempts=args.attempts,limits=args.limits,repeats=args.repeats,seed=args.seed)
+                               attempts=args.attempts,limits=args.limits,repeats=args.repeats,seed=args.seed,compare_indexes=args.compare_indexes)
     except KeyboardInterrupt:
         print(json.dumps({"error":"interrupted; experiment files retained","type":"KeyboardInterrupt"}),file=sys.stderr)
         return 130
-    except (ValueError,OSError,RuntimeError) as exc:
+    except (ValueError,OSError,RuntimeError,sqlite3.Error) as exc:
         print(json.dumps({"error":str(exc),"type":type(exc).__name__},ensure_ascii=True),file=sys.stderr)
         return 2
     print(json.dumps(result,ensure_ascii=True,allow_nan=False,sort_keys=True))

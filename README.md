@@ -591,6 +591,17 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 新目录拒绝覆盖，失败/中断保留部分证据。方法见[谱系成本评估](docs/design/0025-lineage-query-measurement.md)。
 已运行的 36 个样本及完整计数见[脱敏谱系结果](docs/benchmarks/2026-11-15-lineage.json)。
 
+可加 `--compare-indexes`，在同一停止日志的三个全新 SQLite 备份上比较原索引、`events(kind, seq)` 和仅派生事件的部分索引：
+
+```sh
+python tools/benchmark_lineage.py --output .local/lineage-indexes --compare-indexes --unrelated 0 100 1000 --depth 4 --tasks 3 --attempts 2 --limits 1 100 --repeats 3 --seed 20261115
+```
+
+对照报告为版本 2，记录建索引耗时、整库页数、查询计划和逐字段报告等价检查；原默认报告仍为版本 1。
+索引只建在实验副本上，原库数据及版本不变；轮换每次重复的三臂顺序，普通耗时仍与计数器分测。
+已运行的 [108 个完整对照样本](docs/benchmarks/2026-11-21-lineage-indexes.json) 暴露通用种类索引在部分查询上的明显退化，
+部分索引虽减少 SQL 工作，耗时收益并不稳定；本轮没有修改生产索引或迁移。方法与取舍见 [ADR 0031](docs/design/0031-lineage-index-comparison.md)。
+
 ## 开发记录
 
 - [设计与取舍](docs/design/0001-durable-runner.md)
@@ -623,6 +634,7 @@ python tools/benchmark_lineage.py --output .local/lineage-scale --unrelated 0 10
 - [只读历史文件证据清单](docs/design/0028-recorded-file-manifests.md)
 - [显式检查点文件版本核对](docs/design/0029-selected-checkpoint-file-versions.md)
 - [所选文件复制与保守发布](docs/design/0030-selected-file-copy-publication.md)
+- [谱系候选索引对照与实测取舍](docs/design/0031-lineage-index-comparison.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)

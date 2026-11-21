@@ -1,0 +1,4567 @@
+{
+  "environment": {
+    "checkpointflow": "0.1.0.dev1",
+    "cpu_count": 32,
+    "machine": "AMD64",
+    "os_name": "nt",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.5",
+    "python_full": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:37:03) [MSC v.1929 64 bit (AMD64)]",
+    "sqlite": "3.45.3",
+    "timer": "perf_counter",
+    "timer_resolution_seconds": 1e-07
+  },
+  "finished_at": "2026-11-21T13:05:51.554719+00:00",
+  "fixtures": [
+    {
+      "counts": {
+        "events": 65,
+        "forks": 3,
+        "runs": 4,
+        "starts": 24,
+        "tasks": 12
+      },
+      "creation_seconds": 0.20685870002489537,
+      "digest": "0c642f87cc2392bb30fdb6d793115b0d5b3a21b111943ca6cdbd12bc6e6107d3",
+      "index_copies": [
+        {
+          "backup_seconds": 0.0064221000066027045,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "381c9b35aa494382489356cd5e722dc196cb07735edddf5ae2331c852d59049b",
+            "user_version": 3
+          },
+          "database_bytes": 45056,
+          "database_sha256": "8090bde770e487074cfbe48ee05dfb658b0deac35084d93fd5765c1578f72320",
+          "ddl": null,
+          "index_arm": "baseline",
+          "index_build_seconds": 0.0,
+          "page_size": 4096,
+          "pages_after_index": 11,
+          "pages_before_index": 11,
+          "query_plans": {
+            "children": [
+              [
+                3,
+                0,
+                0,
+                "SCAN events"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ],
+              [
+                16,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ]
+          }
+        },
+        {
+          "backup_seconds": 0.010352500015869737,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "381c9b35aa494382489356cd5e722dc196cb07735edddf5ae2331c852d59049b",
+            "user_version": 3
+          },
+          "database_bytes": 49152,
+          "database_sha256": "a21bcb6eff0ca6f12d8523f678d34f26eb9e7fbf26f1bdaabcd3f1f908899a97",
+          "ddl": "CREATE INDEX lineage_bench_kind_seq ON events(kind, seq)",
+          "index_arm": "kind_seq",
+          "index_build_seconds": 0.00560050003696233,
+          "page_size": 4096,
+          "pages_after_index": 12,
+          "pages_before_index": 11,
+          "query_plans": {
+            "children": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ],
+              [
+                14,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ]
+          }
+        },
+        {
+          "backup_seconds": 0.008520500035956502,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "381c9b35aa494382489356cd5e722dc196cb07735edddf5ae2331c852d59049b",
+            "user_version": 3
+          },
+          "database_bytes": 49152,
+          "database_sha256": "e3e87a2eba66bf2145fbc126d953b157c53392c3121d02088aead73c0dac0b93",
+          "ddl": "CREATE INDEX lineage_bench_forks_seq ON events(seq) WHERE kind='run_forked'",
+          "index_arm": "forks_only",
+          "index_build_seconds": 0.005755000049248338,
+          "page_size": 4096,
+          "pages_after_index": 12,
+          "pages_before_index": 11,
+          "query_plans": {
+            "children": [
+              [
+                4,
+                0,
+                0,
+                "SCAN events USING INDEX lineage_bench_forks_seq"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ],
+              [
+                16,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ]
+          }
+        }
+      ],
+      "logical_events_sha256": "560a4d0c4cd377aa9754cd1dfd675644d49d90213ef36bcf5d1b2aab400db4e2",
+      "query_plans": {
+        "children": [
+          [
+            3,
+            0,
+            0,
+            "SCAN events"
+          ]
+        ],
+        "parents": [
+          [
+            5,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ],
+        "starts": [
+          [
+            4,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ]
+      },
+      "read_only_bytes_preserved": true,
+      "selected": [
+        "focus-000",
+        "focus-001",
+        "focus-002",
+        "focus-003"
+      ],
+      "unrelated": 0
+    },
+    {
+      "counts": {
+        "events": 3165,
+        "forks": 103,
+        "runs": 204,
+        "starts": 1224,
+        "tasks": 612
+      },
+      "creation_seconds": 10.657324800034985,
+      "digest": "0c642f87cc2392bb30fdb6d793115b0d5b3a21b111943ca6cdbd12bc6e6107d3",
+      "index_copies": [
+        {
+          "backup_seconds": 0.01433739997446537,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "f716f8877e22edf91269e40781faff4fe57d7a8e1ab67392d92346df1e0851cb",
+            "user_version": 3
+          },
+          "database_bytes": 835584,
+          "database_sha256": "a47e8b32bcd751b518b7a1b5f894481228023894ba04d57c9c7976b1683628c5",
+          "ddl": null,
+          "index_arm": "baseline",
+          "index_build_seconds": 0.0,
+          "page_size": 4096,
+          "pages_after_index": 204,
+          "pages_before_index": 204,
+          "query_plans": {
+            "children": [
+              [
+                3,
+                0,
+                0,
+                "SCAN events"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ],
+              [
+                16,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ]
+          }
+        },
+        {
+          "backup_seconds": 0.013238699990324676,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "f716f8877e22edf91269e40781faff4fe57d7a8e1ab67392d92346df1e0851cb",
+            "user_version": 3
+          },
+          "database_bytes": 913408,
+          "database_sha256": "aeda4cab686c5fca331663a1c4213a900b11c588d1ec11e4f5b143c798f9aeaa",
+          "ddl": "CREATE INDEX lineage_bench_kind_seq ON events(kind, seq)",
+          "index_arm": "kind_seq",
+          "index_build_seconds": 0.005708600045181811,
+          "page_size": 4096,
+          "pages_after_index": 223,
+          "pages_before_index": 204,
+          "query_plans": {
+            "children": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ],
+              [
+                14,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ]
+          }
+        },
+        {
+          "backup_seconds": 0.014583400101400912,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "f716f8877e22edf91269e40781faff4fe57d7a8e1ab67392d92346df1e0851cb",
+            "user_version": 3
+          },
+          "database_bytes": 839680,
+          "database_sha256": "5f730c1794f19341b662de04e6f2b14ce4fa11c657a2a2384b5034a1af0e51a4",
+          "ddl": "CREATE INDEX lineage_bench_forks_seq ON events(seq) WHERE kind='run_forked'",
+          "index_arm": "forks_only",
+          "index_build_seconds": 0.003942199982702732,
+          "page_size": 4096,
+          "pages_after_index": 205,
+          "pages_before_index": 204,
+          "query_plans": {
+            "children": [
+              [
+                4,
+                0,
+                0,
+                "SCAN events USING INDEX lineage_bench_forks_seq"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ],
+              [
+                16,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ]
+          }
+        }
+      ],
+      "logical_events_sha256": "b3735d49be4b9c8a0c9f04a6a0dd00d61e3b11350d54ef8011bc041dbb1831e4",
+      "query_plans": {
+        "children": [
+          [
+            3,
+            0,
+            0,
+            "SCAN events"
+          ]
+        ],
+        "parents": [
+          [
+            5,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ],
+        "starts": [
+          [
+            4,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ]
+      },
+      "read_only_bytes_preserved": true,
+      "selected": [
+        "focus-000",
+        "focus-001",
+        "focus-002",
+        "focus-003"
+      ],
+      "unrelated": 100
+    },
+    {
+      "counts": {
+        "events": 31065,
+        "forks": 1003,
+        "runs": 2004,
+        "starts": 12024,
+        "tasks": 6012
+      },
+      "creation_seconds": 111.31973190000281,
+      "digest": "0c642f87cc2392bb30fdb6d793115b0d5b3a21b111943ca6cdbd12bc6e6107d3",
+      "index_copies": [
+        {
+          "backup_seconds": 0.09322309994604439,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "6ffa1dbc896b4bf4e6e8b0c95d47d060b0bd22cd6e2ba521a6fb6adf00c59caa",
+            "user_version": 3
+          },
+          "database_bytes": 8040448,
+          "database_sha256": "f67a57a1041d428e2d2844e029dcec225409ff5b37ad0fa5e90043465a47d737",
+          "ddl": null,
+          "index_arm": "baseline",
+          "index_build_seconds": 0.0,
+          "page_size": 4096,
+          "pages_after_index": 1963,
+          "pages_before_index": 1963,
+          "query_plans": {
+            "children": [
+              [
+                3,
+                0,
+                0,
+                "SCAN events"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ],
+              [
+                16,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ]
+          }
+        },
+        {
+          "backup_seconds": 0.08437830000184476,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "6ffa1dbc896b4bf4e6e8b0c95d47d060b0bd22cd6e2ba521a6fb6adf00c59caa",
+            "user_version": 3
+          },
+          "database_bytes": 8757248,
+          "database_sha256": "9e3c39297bc1ec49a32e55308a242b13a30892e6e778dfd1a4c0c8b327231bf9",
+          "ddl": "CREATE INDEX lineage_bench_kind_seq ON events(kind, seq)",
+          "index_arm": "kind_seq",
+          "index_build_seconds": 0.03754719998687506,
+          "page_size": 4096,
+          "pages_after_index": 2138,
+          "pages_before_index": 1963,
+          "query_plans": {
+            "children": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ],
+              [
+                14,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX lineage_bench_kind_seq (kind=?)"
+              ]
+            ]
+          }
+        },
+        {
+          "backup_seconds": 0.08230869995895773,
+          "checks": {
+            "backup_data_preserved": true,
+            "index_data_preserved": true,
+            "query_bytes_preserved": true
+          },
+          "data_identity": {
+            "non_index_schema_sha256": "0452d0391495f12e1439858cdf2dc6f3febed7f44d4162113f27326fab2a3144",
+            "tables_sha256": "6ffa1dbc896b4bf4e6e8b0c95d47d060b0bd22cd6e2ba521a6fb6adf00c59caa",
+            "user_version": 3
+          },
+          "database_bytes": 8056832,
+          "database_sha256": "4c79babe4584ec6f29deb7376ab932d0d6029b0bef652383d36c993d0a1a937f",
+          "ddl": "CREATE INDEX lineage_bench_forks_seq ON events(seq) WHERE kind='run_forked'",
+          "index_arm": "forks_only",
+          "index_build_seconds": 0.019363800063729286,
+          "page_size": 4096,
+          "pages_after_index": 1967,
+          "pages_before_index": 1963,
+          "query_plans": {
+            "children": [
+              [
+                4,
+                0,
+                0,
+                "SCAN events USING INDEX lineage_bench_forks_seq"
+              ]
+            ],
+            "parents": [
+              [
+                5,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ],
+            "start_counts": [
+              [
+                7,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ],
+              [
+                16,
+                0,
+                0,
+                "USE TEMP B-TREE FOR GROUP BY"
+              ]
+            ],
+            "starts": [
+              [
+                4,
+                0,
+                0,
+                "SEARCH events USING INDEX events_run_seq (run_id=?)"
+              ]
+            ]
+          }
+        }
+      ],
+      "logical_events_sha256": "18503eb54cdae58d73739d4d64bac803bc36b6a727345755be68182cb25a531a",
+      "query_plans": {
+        "children": [
+          [
+            3,
+            0,
+            0,
+            "SCAN events"
+          ]
+        ],
+        "parents": [
+          [
+            5,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ],
+        "starts": [
+          [
+            4,
+            0,
+            0,
+            "SEARCH events USING INDEX events_run_seq (run_id=?)"
+          ]
+        ]
+      },
+      "read_only_bytes_preserved": true,
+      "selected": [
+        "focus-000",
+        "focus-001",
+        "focus-002",
+        "focus-003"
+      ],
+      "unrelated": 1000
+    }
+  ],
+  "format": "checkpointflow.lineage-benchmark",
+  "format_version": 2,
+  "method": {
+    "copies": "each arm uses a fresh SQLite backup of the same stopped fixture; only candidate DDL differs; source and query copies retain their bytes",
+    "equivalence": "exact complete report hash across arms and repetitions for each mode/limit; normalized report across modes and scales; all unrelated fork payloads still decoded",
+    "fixture": "real Journal transitions and deliberately absent hash_file operations; no successful artifacts; stopped before queries",
+    "indexes": "baseline, events(kind,seq), partial events(seq) WHERE kind='run_forked'; build outside query timings; no hints or ANALYZE; table/non-index schema/version hashes compared",
+    "order": "limits in order; modes alternate each repeat; index arm order rotates by repetition; plain then separate instrumented query per arm; all samples retained, no cache flushing or warm-up exclusion",
+    "payload": "count decoder calls including repeated parent/global fork decoding; UTF8 bytes at decoder entry, not SQLite storage/page reads",
+    "scope": "stopped read workload only; added pages and build time are not live write cost, memory, physical IO or throughput; candidate DDL is experimental, production schema/indexes unchanged",
+    "wall_time": "unmodified public lineage_run including connection/schema/decode; no instrumentation; all samples retained",
+    "work": "separate query with temporary Journal/decoder wrappers; progress interval100 on primary read connection after open, excludes temporary schema-reference connection; callbacks are not physical IO/row counts or exact opcode counts"
+  },
+  "parameters": {
+    "attempts": 2,
+    "compare_indexes": true,
+    "depth": 4,
+    "limits": [
+      1,
+      100
+    ],
+    "repeats": 3,
+    "seed": 20261115,
+    "tasks": 3,
+    "unrelated": [
+      0,
+      100,
+      1000
+    ]
+  },
+  "redaction": {
+    "note": "All 108 samples, environment, source digests, plans, setup costs and summaries retained; runtime databases remain local.",
+    "removed_fields": [
+      "output",
+      "environment.python_executable"
+    ]
+  },
+  "samples": [
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003301599994301796
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 5,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0033526000333949924
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00301360001321882
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.002907700021751225
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032136000227183104
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 3,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0029395000310614705
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 3,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032322999322786927
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 3,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0030465000309050083
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 3,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.002928100060671568
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032109000021591783
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0029968000017106533
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003024199977517128
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 5,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0030183999333530664
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.002889700001105666
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 5,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032128000166267157
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032541999826207757
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 3,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0029696000274270773
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 4,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0033999000443145633
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 4,
+        "fork_payload_utf8_bytes": 632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 3,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0030892000067979097
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 17,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003473500022664666
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003093999926932156
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 16,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0033814999042078853
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003391799982637167
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 10,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032371999695897102
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 12,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003629299928434193
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 10,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003313699970021844
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 12,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0032655999530106783
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003104299888946116
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003115299972705543
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 16,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003298299969173968
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 17,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0031433000694960356
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 16,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003193999989889562
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 17,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.003096699947491288
+      },
+      "unrelated": 0,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0031033999985083938
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 12,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0035125999711453915
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 13,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0031016001012176275
+      },
+      "unrelated": 0,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 6,
+        "fork_payload_utf8_bytes": 948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 10,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00865259999409318
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 103,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007880400051362813
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 77,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007017900003120303
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 11,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.008321599918417633
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 102,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.008543600095435977
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 76,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0070038000121712685
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 10,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007890100008808076
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 76,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007034599897451699
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 10,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00721959990914911
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 102,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00746869994327426
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 77,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007187100010924041
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 11,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.006777400034479797
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 103,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007076899986714125
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 11,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007923200028017163
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 103,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.008157700067386031
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 77,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0075465000700205564
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 10,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.005667999968864024
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 102,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007695099920965731
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 104,
+        "fork_payload_utf8_bytes": 18032,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 76,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00616810005158186
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 115,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.009408899932168424
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 296,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007561500067822635
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 23,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007457399973645806
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 111,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.006619099993258715
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 293,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00572500005364418
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 19,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.009650400024838746
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 293,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.006031799945048988
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 19,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.006176199996843934
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 111,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.006882900022901595
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 296,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.005578299984335899
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 23,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.007986799930222332
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 115,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0073228999972343445
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 23,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00810139998793602
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 115,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.009394500055350363
+      },
+      "unrelated": 100,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 296,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.00836479989811778
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 19,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.008599700056947768
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 111,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.009616399998776615
+      },
+      "unrelated": 100,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 106,
+        "fork_payload_utf8_bytes": 18348,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 293,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02859210001770407
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 985,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.04969699995126575
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 734,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.024529000045731664
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 74,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.024094699998386204
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 984,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.05008959991391748
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 733,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 1,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.021705999970436096
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 73,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.04944860003888607
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 733,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02136040001641959
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 73,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.024827899993397295
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 984,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.04751969990320504
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 734,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.023464800091460347
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 74,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 2,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.024551999988034368
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 985,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.0233206000411883
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 74,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02438570000231266
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 985,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.04690150008536875
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 734,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.03241909993812442
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 73,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.03380750003270805
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 30,
+        "sqlite_progress_callbacks": 984,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "normalized_sha256": "405b53780088ab8fba83cb9226c2c308cb74b07729f7e4c5ea7115468766e0b3",
+      "repeat": 3,
+      "result_sha256": "8fd77b4f75c42ceca7ce431696c66f5b892e07972a2de8f4af178d1f39899124",
+      "returned_nodes": 1,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.06730960006825626
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1004,
+        "fork_payload_utf8_bytes": 174632,
+        "progress_interval": 100,
+        "sql_statements": 32,
+        "sqlite_progress_callbacks": 733,
+        "start_payload_decodes": 6,
+        "start_payload_utf8_bytes": 78
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.033025700016878545
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 997,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.15876380004920065
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 2843,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.027678600046783686
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 86,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02721109997946769
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 993,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.15803200006484985
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 2840,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 1,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.023624700028449297
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 82,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.16361119993962348
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 2840,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02318999997805804
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 82,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.025534299900755286
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 993,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.15894499991554767
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 2843,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02160159999039024
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 86,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 2,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.023501399904489517
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 997,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.026902399957180023
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 86,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02427190006710589
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 997,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.1704301000572741
+      },
+      "unrelated": 1000,
+      "verify_starts": false,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 2843,
+        "start_payload_decodes": 0,
+        "start_payload_utf8_bytes": 0
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "forks_only",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.02355480007827282
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 82,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "baseline",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.025115400087088346
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 48,
+        "sqlite_progress_callbacks": 993,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    },
+    {
+      "checks": {
+        "cross_mode_equivalence": true,
+        "expected_ancestry_budget": true,
+        "full_fork_decode_lower_bound": true,
+        "index_arm_equivalence": true,
+        "instrumented_equivalence": true,
+        "opt_in_start_decode_count": true
+      },
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "normalized_sha256": "37e0cd00220cddfb879be5c1ee96abbd200c110bea3ed896f6e1487b283366fa",
+      "repeat": 3,
+      "result_sha256": "41b720eb71cfb17e16a81b9e3d5f16fd35480497f0a4fda540346d06f001486d",
+      "returned_nodes": 4,
+      "status": "passed",
+      "timings_seconds": {
+        "lineage": 0.1677895999746397
+      },
+      "unrelated": 1000,
+      "verify_starts": true,
+      "work": {
+        "fork_payload_decodes": 1006,
+        "fork_payload_utf8_bytes": 174948,
+        "progress_interval": 100,
+        "sql_statements": 50,
+        "sqlite_progress_callbacks": 2840,
+        "start_payload_decodes": 24,
+        "start_payload_utf8_bytes": 312
+      }
+    }
+  ],
+  "source_identity": {
+    "files_sha256": {
+      "checkpointflow/__init__.py": "b12d410cd43aac16a01879ee8ad5b3ad0da57a5cfbc4e64108cc02834f452864",
+      "checkpointflow/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "checkpointflow/access.py": "72fd3971ef627346d5078ad72b8c398e1b14dfa95eb0f3dfaf6b13176a19bb57",
+      "checkpointflow/attempts.py": "7fe2d2161c59f678868f5a9dc10500d559a45a623d21525377c5bbe8f99a08fc",
+      "checkpointflow/backup.py": "a501031d8cc1dd2414bea6ef6239dc06ccbb2552773f60e2b06d43ba382bcb57",
+      "checkpointflow/baseline.py": "85b3af307508d702404013c42bea750acf5f0982d66caa6e4fa117956a10040e",
+      "checkpointflow/catalog.py": "a6926ea30bb3089553848abdaec13b8b2ff85c3ab51caea207b0cb3861716146",
+      "checkpointflow/cli.py": "caf411b1154e4d3931907c134c9e496bcd15647a97356cbd0dc2a0abda90c047",
+      "checkpointflow/copying.py": "cd04185ef34da130c96d096938806d46346db0d4be1d77da1287be8aff0e5dae",
+      "checkpointflow/diagnostics.py": "a1e671508252981e70f23f4a5a4d2fd9a716b29e21410293a1a53f0c31c9225b",
+      "checkpointflow/exporting.py": "ebf033792a298b233c27a9cacc9c60ce5573437db8dc12a7e3f5f40159e5acee",
+      "checkpointflow/filecheck.py": "9fd44b47fda6de00783038d946d73f6455daecdb27bbf3d667319eed75d243d9",
+      "checkpointflow/fingerprints.py": "60f4addf3857611efe7abd4832850175293dbda907d0f748534d2b94cb8e58e7",
+      "checkpointflow/forking.py": "c1ed88a2d541646346543b2934e979204882c3db7898f0cbd3de8dd9a5d7fada",
+      "checkpointflow/integrity.py": "06ae3d3ed6d63bf83120851e89377b0e38dcde4b8fe2ab25a2fe72a294e03fa5",
+      "checkpointflow/journal.py": "f80e62946eccd98d79d5832ba189b3174ca9d4d501ba17f99830b081ebc0ca13",
+      "checkpointflow/lineage.py": "4869fbe078c79d1b9167c5f15be719bb65867523932060c70cf45c6a6675b6f6",
+      "checkpointflow/locking.py": "11a35975012d183fc2fd9bd1276daafb961d224f15d20ff8c241cb09aba23a70",
+      "checkpointflow/manifest.py": "7505a75fa41f24ee7caee71f2562b5821c2d591588ec474f987441bf3da4b38b",
+      "checkpointflow/model.py": "c666254a69183eee073e28d9dd83ed1f78d2427096f261b5d39692e5df5bc6ef",
+      "checkpointflow/operations.py": "f1a153fe4bbb27e0aa41ca696a21ffeebb02a26b2f0892eb951ec3702039b703",
+      "checkpointflow/parallel.py": "f6df0d58fdf26cc8e9a530a8124b8d073406299c1fe918b4172df1858073be6b",
+      "checkpointflow/planner.py": "21d03e9a6f60dba47934fbc485fcc37cf173d25869729850459576590b30fab7",
+      "checkpointflow/retry.py": "7349ef651e42536758a9fddd701ed1eb4ab82335515d042a2616f30714164805",
+      "checkpointflow/runner.py": "16b8f9fd99c7a8c1ac6c876d2e1b661dca2bd34e32f92826a16ba60ea0eecf24",
+      "checkpointflow/snapshot.py": "547a91d87c508bf53ce5a7c20c1ce2df283f75f8630740c3227a235430300f45",
+      "checkpointflow/supersession.py": "795bee60dd5dddc916cc42eb06419c7da5f5e372638b6e47930a1d42e87a6f6a",
+      "tools/benchmark.py": "f8c8f13e4e824cb6329f72d16ff50b5dd2486349fb38fdba89d4c8702a7648d9",
+      "tools/benchmark_lineage.py": "a2c236d200630a2c1b5ed3071439925cd6f625d9d19b3fe7d718642a9a52bd06"
+    },
+    "sha256": "4143ba1dc02a752db0075fafa6a1b383ae86a8cff723e6bb5ff363669745e5d5"
+  },
+  "started_at": "2026-11-21T13:03:41.637906+00:00",
+  "status": "passed",
+  "summary": [
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 1,
+      "max_seconds": 0.003301599994301796,
+      "mean_seconds": 0.0030718333243081966,
+      "median_seconds": 0.003024199977517128,
+      "min_seconds": 0.002889700001105666,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "max_seconds": 0.0033526000333949924,
+      "mean_seconds": 0.0032587666840602956,
+      "median_seconds": 0.0032128000166267157,
+      "min_seconds": 0.0032109000021591783,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 1,
+      "max_seconds": 0.0030183999333530664,
+      "mean_seconds": 0.0030095999827608466,
+      "median_seconds": 0.00301360001321882,
+      "min_seconds": 0.0029968000017106533,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 1,
+      "max_seconds": 0.0029696000274270773,
+      "mean_seconds": 0.002935133369949957,
+      "median_seconds": 0.002928100060671568,
+      "min_seconds": 0.002907700021751225,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "max_seconds": 0.0033999000443145633,
+      "mean_seconds": 0.0032819333331038556,
+      "median_seconds": 0.0032322999322786927,
+      "min_seconds": 0.0032136000227183104,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 1,
+      "max_seconds": 0.0032541999826207757,
+      "mean_seconds": 0.0030800666815290847,
+      "median_seconds": 0.0030465000309050083,
+      "min_seconds": 0.0029395000310614705,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 100,
+      "max_seconds": 0.003298299969173968,
+      "mean_seconds": 0.003193833321953813,
+      "median_seconds": 0.003193999989889562,
+      "min_seconds": 0.0030892000067979097,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "max_seconds": 0.003473500022664666,
+      "mean_seconds": 0.0032248332863673568,
+      "median_seconds": 0.003104299888946116,
+      "min_seconds": 0.003096699947491288,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 100,
+      "max_seconds": 0.0031433000694960356,
+      "mean_seconds": 0.003117533323044578,
+      "median_seconds": 0.003115299972705543,
+      "min_seconds": 0.003093999926932156,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 100,
+      "max_seconds": 0.0035125999711453915,
+      "mean_seconds": 0.003386566609454652,
+      "median_seconds": 0.0033814999042078853,
+      "min_seconds": 0.0032655999530106783,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "max_seconds": 0.003629299928434193,
+      "mean_seconds": 0.0033742333374296627,
+      "median_seconds": 0.003391799982637167,
+      "min_seconds": 0.0031016001012176275,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 100,
+      "max_seconds": 0.003313699970021844,
+      "mean_seconds": 0.003218099979373316,
+      "median_seconds": 0.0032371999695897102,
+      "min_seconds": 0.0031033999985083938,
+      "phase": "lineage",
+      "unrelated": 0,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 1,
+      "max_seconds": 0.00865259999409318,
+      "mean_seconds": 0.00778440001886338,
+      "median_seconds": 0.007923200028017163,
+      "min_seconds": 0.006777400034479797,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "max_seconds": 0.008157700067386031,
+      "mean_seconds": 0.007835600020674368,
+      "median_seconds": 0.007880400051362813,
+      "min_seconds": 0.00746869994327426,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 1,
+      "max_seconds": 0.007187100010924041,
+      "mean_seconds": 0.007093966666919489,
+      "median_seconds": 0.007076899986714125,
+      "min_seconds": 0.007017900003120303,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 1,
+      "max_seconds": 0.008321599918417633,
+      "mean_seconds": 0.0070697332654769225,
+      "median_seconds": 0.00721959990914911,
+      "min_seconds": 0.005667999968864024,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "max_seconds": 0.008543600095435977,
+      "mean_seconds": 0.008042933341736594,
+      "median_seconds": 0.007890100008808076,
+      "min_seconds": 0.007695099920965731,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 1,
+      "max_seconds": 0.0075465000700205564,
+      "mean_seconds": 0.0071949666598811746,
+      "median_seconds": 0.007034599897451699,
+      "min_seconds": 0.0070038000121712685,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 100,
+      "max_seconds": 0.00810139998793602,
+      "mean_seconds": 0.007418766656580071,
+      "median_seconds": 0.007986799930222332,
+      "min_seconds": 0.00616810005158186,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "max_seconds": 0.009408899932168424,
+      "mean_seconds": 0.00856210000347346,
+      "median_seconds": 0.009394500055350363,
+      "min_seconds": 0.006882900022901595,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 100,
+      "max_seconds": 0.007561500067822635,
+      "mean_seconds": 0.006820900016464293,
+      "median_seconds": 0.0073228999972343445,
+      "min_seconds": 0.005578299984335899,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 100,
+      "max_seconds": 0.008599700056947768,
+      "mean_seconds": 0.007411100009145836,
+      "median_seconds": 0.007457399973645806,
+      "min_seconds": 0.006176199996843934,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "max_seconds": 0.009650400024838746,
+      "mean_seconds": 0.008628633338958025,
+      "median_seconds": 0.009616399998776615,
+      "min_seconds": 0.006619099993258715,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 100,
+      "max_seconds": 0.00836479989811778,
+      "mean_seconds": 0.00670719996560365,
+      "median_seconds": 0.006031799945048988,
+      "min_seconds": 0.00572500005364418,
+      "phase": "lineage",
+      "unrelated": 100,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 1,
+      "max_seconds": 0.02859210001770407,
+      "mean_seconds": 0.025843266669350367,
+      "median_seconds": 0.024551999988034368,
+      "min_seconds": 0.02438570000231266,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "max_seconds": 0.04969699995126575,
+      "mean_seconds": 0.048039399979946516,
+      "median_seconds": 0.04751969990320504,
+      "min_seconds": 0.04690150008536875,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 1,
+      "max_seconds": 0.024529000045731664,
+      "mean_seconds": 0.02377146672612677,
+      "median_seconds": 0.023464800091460347,
+      "min_seconds": 0.0233206000411883,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 1,
+      "max_seconds": 0.03380750003270805,
+      "mean_seconds": 0.02757670000816385,
+      "median_seconds": 0.024827899993397295,
+      "min_seconds": 0.024094699998386204,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 1,
+      "max_seconds": 0.06730960006825626,
+      "mean_seconds": 0.05561593334035327,
+      "median_seconds": 0.05008959991391748,
+      "min_seconds": 0.04944860003888607,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 1,
+      "max_seconds": 0.03241909993812442,
+      "mean_seconds": 0.025161833308326702,
+      "median_seconds": 0.021705999970436096,
+      "min_seconds": 0.02136040001641959,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 100,
+      "max_seconds": 0.033025700016878545,
+      "mean_seconds": 0.026932999996157985,
+      "median_seconds": 0.02427190006710589,
+      "min_seconds": 0.023501399904489517,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "max_seconds": 0.1704301000572741,
+      "mean_seconds": 0.16271296667400748,
+      "median_seconds": 0.15894499991554767,
+      "min_seconds": 0.15876380004920065,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 100,
+      "max_seconds": 0.027678600046783686,
+      "mean_seconds": 0.025394199998117983,
+      "median_seconds": 0.026902399957180023,
+      "min_seconds": 0.02160159999039024,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": false
+    },
+    {
+      "count": 3,
+      "index_arm": "baseline",
+      "limit": 100,
+      "max_seconds": 0.02721109997946769,
+      "mean_seconds": 0.025953599989103775,
+      "median_seconds": 0.025534299900755286,
+      "min_seconds": 0.025115400087088346,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "kind_seq",
+      "limit": 100,
+      "max_seconds": 0.1677895999746397,
+      "mean_seconds": 0.16314426665970436,
+      "median_seconds": 0.16361119993962348,
+      "min_seconds": 0.15803200006484985,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    },
+    {
+      "count": 3,
+      "index_arm": "forks_only",
+      "limit": 100,
+      "max_seconds": 0.023624700028449297,
+      "mean_seconds": 0.023456500028260052,
+      "median_seconds": 0.02355480007827282,
+      "min_seconds": 0.02318999997805804,
+      "phase": "lineage",
+      "unrelated": 1000,
+      "verify_starts": true
+    }
+  ]
+}
