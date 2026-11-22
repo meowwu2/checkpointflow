@@ -11,6 +11,7 @@ from .backup import backup_journal
 from .baseline import capture_inputs
 from .catalog import list_failures, list_runs
 from .copying import FileCopyError, FileCopyInterrupted, copy_files
+from .copycheck import check_copy, load_copy_report
 from .diagnostics import diagnose_run
 from .exporting import export_run
 from .filecheck import verify_files
@@ -81,6 +82,14 @@ def main(argv: list[str] | None = None) -> int:
     forking.add_argument("--db", type=Path, default=Path(".checkpointflow/journal.sqlite"))
     forking.add_argument("--workdir", type=Path,
                          help="explicitly map a new identity to this verified existing directory")
+    copy_check = commands.add_parser("check-copy", help="read-only comparison of a saved copy report and an explicit directory")
+    copy_check.description = (
+        "Compare target/staging fingerprints declared by a saved v1 copy report; metadata is not ownership proof. "
+        "Enumerate bounded entries without following links; do not resume, overwrite or remove anything."
+    )
+    copy_check.add_argument("report", type=Path, help="UTF-8 copy JSON or stderr envelope, at most 8 MiB")
+    copy_check.add_argument("--workdir", type=Path, required=True, help="existing directory to inspect, chosen explicitly")
+    copy_check.add_argument("--max-entries", type=int, default=1000, help="scan at most 1-10000 directory entries (default: 1000)")
     for name, help_text in (
         ("resume", "continue a stored run after failure or interruption"),
         ("cancel", "request durable cancellation at a safe execution boundary"),
@@ -185,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
                                      limit=args.limit, after=args.after, through=args.through)
         elif args.command == "backup":
             result = backup_journal(args.db, args.output)
+        elif args.command == "check-copy":
+            result = check_copy(load_copy_report(args.report), args.workdir, max_entries=args.max_entries)
         elif args.command == "copy-files":
             result = copy_files(args.db, args.run_id, args.workdir, args.output, task_ids=tuple(args.task))
         elif args.command == "verify-files":
@@ -207,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     result = {"run_id": args.run_id, "events": journal.events(args.run_id)}
         print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
-        if args.command in ("check", "preflight", "lineage", "verify-files"):
+        if args.command in ("check", "preflight", "lineage", "verify-files", "check-copy"):
             return 0 if result["ok"] else 1
         if args.command in ("run", "resume") and result.get("status") == "cancelled":
             return 130

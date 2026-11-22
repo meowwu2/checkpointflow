@@ -1,0 +1,2670 @@
+{
+  "format": "checkpointflow.commit-audit",
+  "format_version": 1,
+  "date": "2026-11-22",
+  "scope": "all40 committed ancestors and the single substantive copy-check change containing this audit; self SHA/current CI in ignored receipt and delivery reply",
+  "parent": "563c9f6a176d6d18552e810b9852040cb0b48185",
+  "parent_total": 40,
+  "parent_effective": 36,
+  "invalid": 4,
+  "this_change": {
+    "classification": "effective",
+    "reason": "saved-report reconciliation, bounded metadata inventory and20API/CLI behavior tests",
+    "implementation_sha256": {
+      "checkpointflow/copycheck.py": "45c1db730f072b2482bfab7b348e95568308c363af20fe148a217f88c2899f3d",
+      "checkpointflow/cli.py": "3209dc99a0946ac271294ce6943b13aeb977c743512c17dd34e2cb2296c6488b",
+      "tests/test_copycheck.py": "b46ce4906f2e49d3d21a07a793d7c4f7d0fb5f0a63e520964d7176e6e2d0fd62",
+      "tests/test_copycheck_cli.py": "2df192fc716757ac5378f385bc76cbee39f4d67489edcfae1e8c3e3480c58323"
+    }
+  },
+  "result_for_this_commit": {
+    "total": 41,
+    "effective": 37,
+    "invalid": 4,
+    "ratio_percent": 9.75609756097561,
+    "quantity_condition": "41 > 30",
+    "ratio_condition": "10 * 4 = 40 < 41",
+    "passed": true
+  },
+  "sensitivity": {
+    "extra_exclusion": "if external criteria exclude the implemented and verified CI too",
+    "invalid": 5,
+    "ratio_percent": 12.195121951219512,
+    "passed": false
+  },
+  "ci_engineering_evidence": {
+    "databaseId": 39894451325,
+    "headSha": "bf4e81e9b6b695a878301e8bc0de80b526930443",
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/meowwu2/checkpointflow/actions/runs/39894451325",
+    "jobs": [
+      {
+        "databaseId": 120221514349,
+        "name": "ubuntu-latest / Python 3.13",
+        "conclusion": "success"
+      },
+      {
+        "databaseId": 120221514458,
+        "name": "windows-latest / Python 3.11",
+        "conclusion": "success"
+      },
+      {
+        "databaseId": 120221514579,
+        "name": "windows-latest / Python 3.13",
+        "conclusion": "success"
+      },
+      {
+        "databaseId": 120221514627,
+        "name": "ubuntu-latest / Python 3.11",
+        "conclusion": "success"
+      }
+    ],
+    "verification": "official gh run view observed this session, plus actual workflow diff"
+  },
+  "commits": [
+    {
+      "sha": "0cbbb15ce0346c06b0445556a77d0f9fc9bf1ab1",
+      "subject": "build: establish offline executable and smoke-tested baseline",
+      "paths": [
+        ".gitignore",
+        "README.md",
+        "checkpointflow/__init__.py",
+        "checkpointflow/__main__.py",
+        "checkpointflow/cli.py",
+        "pyproject.toml",
+        "tests/__init__.py",
+        "tests/test_cli.py",
+        "tools/build_zipapp.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/__init__.py",
+          "added_lines": 3,
+          "excerpt": [
+            "\"\"\"CheckpointFlow: durable local workflows, without a service dependency.\"\"\"",
+            "",
+            "__version__ = \"0.1.0.dev1\""
+          ]
+        },
+        {
+          "path": "checkpointflow/__main__.py",
+          "added_lines": 3,
+          "excerpt": [
+            "from .cli import main",
+            "",
+            "raise SystemExit(main())"
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 13,
+          "excerpt": [
+            "def main(argv: list[str] | None = None) -> int:",
+            "    parser = argparse.ArgumentParser(prog=\"checkpointflow\")",
+            "    parser.add_argument(\"--version\", action=\"version\", version=__version__)",
+            "    parser.parse_args(argv)",
+            "    parser.print_help()"
+          ]
+        },
+        {
+          "path": "tools/build_zipapp.py",
+          "added_lines": 26,
+          "excerpt": [
+            "def main() -> None:",
+            "    root = Path(__file__).resolve().parents[1]",
+            "    output = root / \"dist\" / \"checkpointflow.pyz\"",
+            "    output.parent.mkdir(exist_ok=True)",
+            "    with tempfile.TemporaryDirectory(dir=output.parent) as staging:"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "真实CLI版本入口、离线构建及归档烟雾测试，非回填基线",
+      "diff_sha256": "fa34a2c958077860921eca574d8866be77123604698621b469987bbaca0ef94f"
+    },
+    {
+      "sha": "6430dac09eb230d7f573101530d17761680df5a6",
+      "subject": "feat: validate workflow definitions and plan deterministic dependency graphs",
+      "paths": [
+        "checkpointflow/model.py",
+        "checkpointflow/planner.py",
+        "tests/test_planner.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/model.py",
+          "added_lines": 215,
+          "excerpt": [
+            "class WorkflowError(ValueError):",
+            "    \"\"\"A workflow cannot be loaded, validated, or planned.\"\"\"",
+            "",
+            "",
+            "@dataclass(frozen=True)",
+            "class Task:",
+            "    id: str",
+            "    op: str",
+            "    needs: tuple[str, ...] = ()",
+            "    params: dict[str, Any] = field(default_factory=dict)"
+          ]
+        },
+        {
+          "path": "checkpointflow/planner.py",
+          "added_lines": 64,
+          "excerpt": [
+            "def _cycle_path(tasks: dict[str, Task], remaining: set[str]) -> tuple[str, ...]:",
+            "    \"\"\"Find an actual cycle, excluding tasks merely blocked behind a cycle.\"\"\"",
+            "    visited: set[str] = set()",
+            "    for start in sorted(remaining):",
+            "        if start in visited:",
+            "def plan(workflow: Workflow) -> tuple[Task, ...]:",
+            "    \"\"\"Return the lexicographically first topological ordering of task IDs.",
+            "",
+            "    Validation also covers manually constructed Workflow instances. A cyclic",
+            "    graph raises WorkflowError with a concrete dependency cycle."
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "严格模型、规范指纹和确定性DAG/环诊断与行为测试",
+      "diff_sha256": "79d29cc87ef993ac91af9dcd83734bf71b926abbb2b02699db637cbbe1f6d13d"
+    },
+    {
+      "sha": "3dfb7c44fcac201dda8e2f9c68733f5fa3cef35f",
+      "subject": "feat: persist atomic task checkpoints and ordered execution events",
+      "paths": [
+        "checkpointflow/journal.py",
+        "tests/test_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 338,
+          "excerpt": [
+            "class JournalError(RuntimeError):",
+            "    \"\"\"A checkpoint could not be read or a journal transition was rejected.\"\"\"",
+            "",
+            "",
+            "_SCHEMA_VERSION = 1",
+            "def _encode_json(value: object) -> str:",
+            "    try:",
+            "        return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(\",\", \":\"))",
+            "    except (TypeError, ValueError, OverflowError, RecursionError) as exc:",
+            "        raise JournalError(f\"Value is not JSON serializable: {exc}\") from exc"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "SQLite事务检查点、有序事件和回滚/非法迁移验证",
+      "diff_sha256": "d1dc089b2cb03d1c0b504e05d49165a604f8ee1a7714019c0a0e868e055cea06"
+    },
+    {
+      "sha": "088453c7be6e8721a58df76b10fc700a0d2eb3e2",
+      "subject": "feat: resume durable workflows after task failure or abrupt process exit",
+      "paths": [
+        "checkpointflow/cli.py",
+        "checkpointflow/locking.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/runner.py",
+        "examples/recovery.json",
+        "tests/test_cli_integration.py",
+        "tests/test_runner.py",
+        "tools/build_zipapp.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 49,
+          "excerpt": [
+            "import json",
+            "from pathlib import Path",
+            "import sys",
+            "from .journal import Journal, JournalError",
+            "from .locking import RunLockedError",
+            "from .model import WorkflowError, load_workflow, workflow_digest",
+            "from .runner import inspect_run, resume_run, run_workflow, validate_workflow",
+            "    commands = parser.add_subparsers(dest=\"command\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/locking.py",
+          "added_lines": 50,
+          "excerpt": [
+            "class RunLockedError(RuntimeError):",
+            "    \"\"\"Another process is already executing this run.\"\"\"",
+            "",
+            "",
+            "@contextmanager",
+            "def run_lock(database: Path, run_id: str):",
+            "    database = database.resolve()",
+            "    database.parent.mkdir(parents=True, exist_ok=True)",
+            "    key = sha256(run_id.encode(\"utf-8\")).hexdigest()[:24]",
+            "    path = database.with_name(f\"{database.name}.{key}.lock\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/operations.py",
+          "added_lines": 79,
+          "excerpt": [
+            "def safe_path(root: Path, value: object) -> Path:",
+            "    if not isinstance(value, str) or not value or \"\\0\" in value:",
+            "        raise WorkflowError(\"operation path must be a nonempty relative string\")",
+            "    relative = Path(value)",
+            "    if relative.is_absolute() or PureWindowsPath(value).drive:",
+            "def validate_operation(task: Task, root: Path) -> None:",
+            "    fields = {",
+            "        \"write_json\": {\"path\", \"data\"},",
+            "        \"hash_file\": {\"path\"},",
+            "        \"collect\": {\"path\"},"
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 103,
+          "excerpt": [
+            "def _validate_run_id(run_id: str) -> None:",
+            "    if not isinstance(run_id, str) or not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\", run_id):",
+            "        raise WorkflowError(\"run id must be 1-128 letters, digits, dots, dashes or underscores\")",
+            "",
+            "",
+            "def validate_workflow(workflow: Workflow, workdir: Path | str):",
+            "    root = Path(workdir).resolve()",
+            "    ordered = plan(workflow)",
+            "    for task in ordered:",
+            "        validate_operation(task, root)"
+          ]
+        },
+        {
+          "path": "tools/build_zipapp.py",
+          "added_lines": 4,
+          "excerpt": [
+            "        (target / \"__main__.py\").write_text(",
+            "            \"from checkpointflow.cli import main\\nraise SystemExit(main())\\n\",",
+            "            encoding=\"utf-8\",",
+            "        zipapp.create_archive(target, output, compressed=True)"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "运行锁、文件操作与失败/真实进程骤停后的恢复",
+      "diff_sha256": "adb60e0ab102cce9a3c41254e287e8ed0492854fc5e07958d3d44f27ae18491a"
+    },
+    {
+      "sha": "bf4e81e9b6b695a878301e8bc0de80b526930443",
+      "subject": "docs: document recovery contracts, milestones, daily development, and CI",
+      "paths": [
+        ".gitattributes",
+        ".github/workflows/ci.yml",
+        "AGENTS.md",
+        "README.md",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/SOURCE_REQUIREMENTS.md",
+        "docs/TODO.md",
+        "docs/design/0001-durable-runner.md"
+      ],
+      "implementation_samples": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "added_lines": 32,
+          "excerpt": [
+            "name: CI",
+            "",
+            "on:",
+            "  push:",
+            "  pull_request:",
+            "  workflow_dispatch:",
+            "",
+            "permissions:"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "新增可执行四组测试/离线构建矩阵，原提交四组实际成功",
+      "diff_sha256": "7b8d7a1fbb3d0ce981ca00b9aa5b25cbac3d24deddd2ac8d830e725a446d8038"
+    },
+    {
+      "sha": "dbb27666381797f2fec2ec9fe57a143b68103dd9",
+      "subject": "docs: record passing CI matrix and next recovery boundary",
+      "paths": [
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/TODO.md"
+      ],
+      "implementation_samples": [],
+      "classification": "invalid",
+      "reason": "仅开发/里程碑/TODO的CI过程记录",
+      "diff_sha256": "cd10d0bea1fa75e07886a0518c26f449c6b6857d1c4f3a6c14464ae707af1a3e"
+    },
+    {
+      "sha": "bb7893570c75410124a0c7e9cf4be58a2fed3248",
+      "subject": "feat: make file publication convergent with explicit conflict policies",
+      "paths": [
+        "README.md",
+        "checkpointflow/operations.py",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0002-convergent-publication.md",
+        "tests/test_operations.py",
+        "tests/test_publication_recovery.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/operations.py",
+          "added_lines": 66,
+          "excerpt": [
+            "def _json_content(data: Any) -> bytes:",
+            "    try:",
+            "        return (json.dumps(data, ensure_ascii=False, allow_nan=False, sort_keys=True,",
+            "                           indent=2) + \"\\n\").encode(\"utf-8\")",
+            "    except (TypeError, ValueError, UnicodeError, RecursionError) as error:",
+            "def _matches_content(target: Path, content: bytes) -> bool | None:",
+            "    \"\"\"Return None for an absent target, comparing existing files with bounded reads.",
+            "",
+            "    This assumes the work directory is not concurrently modified by other programs,",
+            "    as do the path checks and publication itself. It is not a filesystem transaction."
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "同字节发布收敛和不同内容冲突政策与中断恢复",
+      "diff_sha256": "a4e0556b039b292adfa9a1f5186e7adf7f0eb6603c099a4a011f7648b1d87e19"
+    },
+    {
+      "sha": "a9fd8bbd5c986d52e38ceaf8f814aec949150be7",
+      "subject": "docs: record verified publication recovery milestone and CI evidence",
+      "paths": [
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md"
+      ],
+      "implementation_samples": [],
+      "classification": "invalid",
+      "reason": "仅发布恢复过程/里程碑/CI记录",
+      "diff_sha256": "2ad39461669b751866fade78b370ed441a62c695bc9a8ce0b438abccf0f92bce"
+    },
+    {
+      "sha": "dec6e4fd025c39791603c73ce0936fbaa3f878b1",
+      "subject": "feat: report artifact integrity from read-only journal snapshots",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/runner.py",
+        "checkpointflow/snapshot.py",
+        "docs/TODO.md",
+        "docs/design/0003-read-only-integrity.md",
+        "tests/test_cli_integration.py",
+        "tests/test_integrity.py",
+        "tests/test_integrity_cli.py",
+        "tests/test_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 6,
+          "excerpt": [
+            "from .integrity import check_run",
+            "        (\"check\", \"verify recorded output artifacts without changing the run\"),",
+            "        elif args.command == \"check\":",
+            "            result = check_run(args.db, args.run_id)",
+            "        if args.command == \"check\":",
+            "            return 0 if result[\"ok\"] else 1"
+          ]
+        },
+        {
+          "path": "checkpointflow/integrity.py",
+          "added_lines": 118,
+          "excerpt": [
+            "def _expected_output(result: object, root: Path) -> tuple[str, dict, Path]:",
+            "    if not isinstance(result, dict):",
+            "        raise WorkflowError(\"successful output result must contain artifact metadata\")",
+            "    path = result.get(\"path\")",
+            "    size = result.get(\"bytes\")",
+            "def _file_identity(metadata: os.stat_result) -> tuple:",
+            "    return metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns",
+            "",
+            "",
+            "def _observe(target: Path) -> dict | None:"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 43,
+          "excerpt": [
+            "    def __init__(self, path: Path | str, *, read_only: bool = False):",
+            "        self._read_only = read_only",
+            "            if read_only:",
+            "                self._connection = sqlite3.connect(",
+            "                    self.path.resolve().as_uri() + \"?mode=ro\",",
+            "    def read_run_snapshot(self, run_id: str) -> tuple[dict, dict]:",
+            "        \"\"\"Read a run and its task states from one committed database snapshot.",
+            "",
+            "        A deferred read transaction keeps the two queries consistent while a",
+            "        WAL writer continues committing transitions. It neither claims a run"
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 4,
+          "excerpt": [
+            "from .model import Workflow, WorkflowError, canonical_json, workflow_digest",
+            "from .snapshot import load_run_definition",
+            "        workflow, root = load_run_definition(run)",
+            "        return _execute(journal, run_id, workflow, root)"
+          ]
+        },
+        {
+          "path": "checkpointflow/snapshot.py",
+          "added_lines": 28,
+          "excerpt": [
+            "def load_run_definition(run: dict) -> tuple[Workflow, Path]:",
+            "    try:",
+            "        snapshot = json.loads(run[\"workflow_json\"])",
+            "    except (ValueError, TypeError, RecursionError) as exc:",
+            "        raise WorkflowError(\"stored workflow snapshot is not valid JSON\") from exc"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "只读产物证据、快照及CLI错误检查",
+      "diff_sha256": "78f14e4481adb7c979fb3bfc494009a5240fc9b005a0f29101cc5b0868a8ef85"
+    },
+    {
+      "sha": "d9311ed43bf42d08a952ba36e87dbdbb12b44b33",
+      "subject": "docs: record read-only integrity milestone and verified CI",
+      "paths": [
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md"
+      ],
+      "implementation_samples": [],
+      "classification": "invalid",
+      "reason": "仅完整性阶段/里程碑/CI记录",
+      "diff_sha256": "3f3a72533952878b8a6b59cf6afedb9cdab5cf6644d9a28b93de3f85b8fd71ad"
+    },
+    {
+      "sha": "8986a9f8bc6bd32a36565613ebd626b004a5db5c",
+      "subject": "feat: publish consistent journal backups without overwriting targets",
+      "paths": [
+        "README.md",
+        "checkpointflow/backup.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "docs/TODO.md",
+        "docs/design/0004-consistent-journal-backup.md",
+        "tests/test_backup.py",
+        "tests/test_backup_cli.py",
+        "tests/test_cli_integration.py",
+        "tests/test_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/backup.py",
+          "added_lines": 142,
+          "excerpt": [
+            "def _absolute(path: Path | str) -> Path:",
+            "    return Path(os.path.abspath(path))",
+            "",
+            "",
+            "def _resolve(path: Path, *, strict: bool = False) -> Path:",
+            "def _resolve(path: Path, *, strict: bool = False) -> Path:",
+            "    try:",
+            "        return path.resolve(strict=strict)",
+            "    except RuntimeError as exc:",
+            "        raise WorkflowError(f\"cannot resolve backup path: {exc}\") from exc"
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 6,
+          "excerpt": [
+            "from .backup import backup_journal",
+            "    backup = commands.add_parser(\"backup\", help=\"create a consistent standalone copy of the whole journal\")",
+            "    backup.add_argument(\"--db\", type=Path, default=Path(\".checkpointflow/journal.sqlite\"))",
+            "    backup.add_argument(\"--output\", type=Path, required=True)",
+            "        elif args.command == \"backup\":",
+            "            result = backup_journal(args.db, args.output)"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 112,
+          "excerpt": [
+            "def _table_metadata(connection: sqlite3.Connection, name: str) -> tuple:",
+            "    \"\"\"Read structural signatures without depending on constraint/index order.\"\"\"",
+            "    table = connection.execute(",
+            "        \"SELECT type FROM main.sqlite_master WHERE name = ?\", (name,)",
+            "    ).fetchone()",
+            "    def list_runs(self) -> list[dict]:",
+            "        \"\"\"Return stored run metadata in stable identifier order.\"\"\"",
+            "        try:",
+            "            return [",
+            "                {\"id\": row[\"id\"], \"digest\": row[\"workflow_digest\"],"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "一致SQLite备份与不覆盖发布及WAL/错误/CLI验证",
+      "diff_sha256": "2d2110e0bf21be8191bb172c57aacf713599d0f6d82684e008f0a299b99dcf6c"
+    },
+    {
+      "sha": "c4535515d2cedf6ec641557b42b0299ebfd050e0",
+      "subject": "docs: record consistent backup slice and verified CI evidence",
+      "paths": [
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md"
+      ],
+      "implementation_samples": [],
+      "classification": "invalid",
+      "reason": "仅备份过程/里程碑/CI记录",
+      "diff_sha256": "6241e3d2c206f3f0459915918965d25b5ac7c9169a143317f1e4751b73f857ef"
+    },
+    {
+      "sha": "dbad85165567dd4ac1398e68751df7a297e357eb",
+      "subject": "feat: bound automatic task retries across interruption and resume",
+      "paths": [
+        "AGENTS.md",
+        "README.md",
+        "checkpointflow/journal.py",
+        "checkpointflow/model.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/retry.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0005-bounded-task-retries.md",
+        "examples/retry.json",
+        "tests/test_retry_cli.py",
+        "tests/test_retry_journal.py",
+        "tests/test_retry_model.py",
+        "tests/test_retry_runner.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 79,
+          "excerpt": [
+            "    def schedule_retry(",
+            "        self, run_id: str, task_id: str, *, max_attempts: int,",
+            "        delay_seconds: float, error_type: str,",
+            "    ) -> None:",
+            "        \"\"\"Record a retry decision without claiming or starting an attempt.\"\"\"",
+            "    def exhaust_task(self, run_id: str, task_id: str, *, max_attempts: int) -> None:",
+            "        \"\"\"Record an exhausted lifetime attempt budget, once per attempt/cap.\"\"\"",
+            "        with self._transaction() as connection:",
+            "            if type(max_attempts) is not int or not 1 <= max_attempts <= 100:",
+            "                raise JournalError(\"Retry max_attempts must be an integer from 1 to 100\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/model.py",
+          "added_lines": 42,
+          "excerpt": [
+            "class RetryPolicy:",
+            "    \"\"\"An opt-in lifetime attempt cap and fixed delay between retry attempts.\"\"\"",
+            "",
+            "    max_attempts: int = 1",
+            "    delay_seconds: float = 0.0",
+            "def _parse_retry(value: object, location: str) -> RetryPolicy:",
+            "    if not isinstance(value, dict):",
+            "        raise WorkflowError(f\"{location}: expected a retry policy object\")",
+            "    _check_keys(value, {\"max_attempts\", \"delay_seconds\"}, location)",
+            "    max_attempts = value.get(\"max_attempts\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/operations.py",
+          "added_lines": 2,
+          "excerpt": [
+            "from .retry import RetryableOperationError",
+            "        raise RetryableOperationError(\"intentional first-attempt failure; resume this run to retry\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/retry.py",
+          "added_lines": 23,
+          "excerpt": [
+            "class RetryableOperationError(RuntimeError):",
+            "    \"\"\"An operation explicitly reports a transient, repeatable failure.\"\"\"",
+            "",
+            "",
+            "_TRANSIENT_ERRNOS = frozenset({errno.EAGAIN, errno.EBUSY, errno.EINTR, errno.ETIMEDOUT})",
+            "def is_retryable(error: Exception) -> bool:",
+            "    \"\"\"Retry explicit transient failures and a small allowlist of OS errors.",
+            "",
+            "    Missing files, permission failures, disk exhaustion, validation/conflict",
+            "    errors and arbitrary programming exceptions require human intervention."
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 35,
+          "excerpt": [
+            "import time",
+            "from .retry import is_retryable",
+            "    if not ordered and journal.get_run(run_id)[\"status\"] != \"succeeded\":",
+            "        root.mkdir(parents=True, exist_ok=True)",
+            "        inputs = {dependency: states[dependency][\"result\"] for dependency in task.needs}",
+            "        while True:",
+            "            state = journal.task_states(run_id)[task.id]",
+            "            policy = task.retry"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "跨恢复累计预算、自动重试分类与等待/耗尽控制",
+      "diff_sha256": "8f0397765653057816a24c8a59a50fa74f6e958266a92dfbc5f12768e1d2ad33"
+    },
+    {
+      "sha": "e76be3796ffe96a7b358c2d952b0cfbbd589c9b8",
+      "subject": "feat: export consistent read-only run records as versioned JSON",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/exporting.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0006-consistent-run-export.md",
+        "tests/test_export.py",
+        "tests/test_export_cli.py",
+        "tests/test_export_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 5,
+          "excerpt": [
+            "from .exporting import export_run",
+            "        (\"export\", \"export one consistent run definition, checkpoints and history as JSON\"),",
+            "        elif args.command == \"export\":",
+            "            result = export_run(args.db, args.run_id)",
+            "    except (WorkflowError, JournalError, RunLockedError, OSError, ValueError, TypeError, RecursionError) as exc:"
+          ]
+        },
+        {
+          "path": "checkpointflow/exporting.py",
+          "added_lines": 41,
+          "excerpt": [
+            "def export_run(database: Path | str, run_id: str) -> dict:",
+            "    \"\"\"Return a versioned JSON record of one consistent journal snapshot.",
+            "",
+            "    This is a diagnostic export, not an importable backup or an assertion that",
+            "    outputs still exist. Incomplete and failed runs retain their stored states."
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 22,
+          "excerpt": [
+            "    def read_run_record(self, run_id: str) -> tuple[dict, dict, list[dict]]:",
+            "        \"\"\"Read run metadata, task checkpoints and events at one committed revision.",
+            "",
+            "        A deferred transaction observes committed WAL pages without reserving",
+            "        a writer or recovering interrupted tasks. A caller-owned transaction"
+          ]
+        },
+        {
+          "path": "checkpointflow/snapshot.py",
+          "added_lines": 9,
+          "excerpt": [
+            "def load_run_definition(run: dict, *, resolve_workdir: bool = True) -> tuple[Workflow, Path]:",
+            "    \"\"\"Validate pinned identity, optionally avoiding workdir filesystem access.",
+            "",
+            "    Execution and artifact checks resolve the recorded directory by default.",
+            "    A log-only consumer can retain the lexical path without resolving links"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "同一快照单运行JSON导出，保留原始记录",
+      "diff_sha256": "24abfa73f6b503168891509b8f6ba5e04b64b82f980e92d597859d638b9ace13"
+    },
+    {
+      "sha": "9c2276fb08f3418f2adbbcda4471c8dc322fe127",
+      "subject": "feat: persist retry deadlines with transactional journal upgrades",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0005-bounded-task-retries.md",
+        "docs/design/0007-durable-retry-deadlines.md",
+        "tests/test_export_journal.py",
+        "tests/test_journal.py",
+        "tests/test_retry_deadline_cli.py",
+        "tests/test_retry_deadline_journal.py",
+        "tests/test_retry_deadline_runner.py",
+        "tests/test_retry_journal.py",
+        "tests/test_retry_runner.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 1,
+          "excerpt": [
+            "            with Journal(args.db, read_only=True) as journal:"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 82,
+          "excerpt": [
+            "def _timestamp(value: object, label: str) -> float:",
+            "    try:",
+            "        if type(value) not in (int, float):",
+            "            raise ValueError(\"expected a number\")",
+            "        converted = float(value)",
+            "    def retry_deadline(self, run_id: str, task_id: str) -> float | None:",
+            "        \"\"\"Read the persisted retry time; legacy v1 journals have none.\"\"\"",
+            "        try:",
+            "            connection = self._db()",
+            "            row = self._task(connection, run_id, task_id)"
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 40,
+          "excerpt": [
+            "def _retry_now() -> float:",
+            "    value = time.time()",
+            "    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:",
+            "        raise WorkflowError(\"retry clock must be a finite nonnegative Unix timestamp\")",
+            "    return float(value)",
+            "def _wait_for_retry(journal: Journal, run_id: str, task: Task) -> None:",
+            "    deadline = journal.retry_deadline(run_id, task.id)",
+            "    if deadline is None:",
+            "        return",
+            "    if task.retry is None:"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "真实v1到v2升级、持久最早重试时间和时钟守卫",
+      "diff_sha256": "3a8daedfc730f7cb96c99c4d875a9a11e64bc67b36d9ab0af3d29bb85ca98b3f"
+    },
+    {
+      "sha": "d3a31d347cf2232aaf6a5b0b3ef5db3a85f7789e",
+      "subject": "feat: persist cooperative cancellation at execution boundaries",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0007-durable-retry-deadlines.md",
+        "docs/design/0008-durable-cancellation.md",
+        "tests/test_cancellation_cli.py",
+        "tests/test_cancellation_journal.py",
+        "tests/test_cancellation_runner.py",
+        "tests/test_export_journal.py",
+        "tests/test_journal.py",
+        "tests/test_retry_deadline_cli.py",
+        "tests/test_retry_deadline_journal.py",
+        "tests/test_retry_deadline_runner.py",
+        "tests/test_retry_journal.py",
+        "tests/test_retry_runner.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 6,
+          "excerpt": [
+            "from .runner import cancel_run, inspect_run, resume_run, run_workflow, validate_workflow",
+            "        (\"cancel\", \"request durable cancellation at a safe execution boundary\"),",
+            "        elif args.command == \"cancel\":",
+            "            result = cancel_run(args.db, args.run_id)",
+            "        if args.command in (\"run\", \"resume\") and result.get(\"status\") == \"cancelled\":",
+            "            return 130"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 155,
+          "excerpt": [
+            "class RunCancellationRequested(JournalError):",
+            "    \"\"\"A persisted cancellation prevents further execution of this run.\"\"\"",
+            "",
+            "",
+            "_SCHEMA_VERSION = 3",
+            "def _normalized_create(statement: str) -> tuple[str, ...]:",
+            "    \"\"\"Normalize whitespace/identifier quoting while preserving SQL literals.\"\"\"",
+            "    tokens = re.findall(",
+            "        r\"--[^\\n]*|/\\*.*?\\*/|'(?:''|[^'])*'|\\\"(?:\\\"\\\"|[^\\\"])*\\\"|\"",
+            "        r\"`(?:``|[^`])*`|\\[[^\\]]*\\]|[A-Za-z_][A-Za-z_0-9]*|\\d+|[^\\s]\","
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 46,
+          "excerpt": [
+            "def _execute_active(journal: Journal, run_id: str, workflow: Workflow, root: Path) -> dict:",
+            "    journal.raise_if_cancelled(run_id)",
+            "        journal.raise_if_cancelled(run_id)",
+            "            journal.raise_if_cancelled(run_id)",
+            "                root.mkdir(parents=True, exist_ok=True)",
+            "def cancel_run(database: Path | str, run_id: str) -> dict:",
+            "    \"\"\"Persist cancellation without acquiring the active executor's run lock.",
+            "",
+            "    An unclaimed run is acknowledged immediately. A claimed operation keeps",
+            "    ownership until its result is recorded; the executor then acknowledges."
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "持久取消、v3状态及领取/在途/终态恢复控制",
+      "diff_sha256": "63a1c3e20d9592202d5310c292cfabba71da664344751d8c614983d27fe6bcb2"
+    },
+    {
+      "sha": "255a4de74bcaa35181d60fcea495ab279c1c9ed3",
+      "subject": "feat: page stable event prefixes with bounded read-only queries",
+      "paths": [
+        "AGENTS.md",
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/SOURCE_REQUIREMENTS.md",
+        "docs/TODO.md",
+        "docs/design/0009-bounded-event-pages.md",
+        "tests/test_event_pages_cli.py",
+        "tests/test_event_pages_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 17,
+          "excerpt": [
+            "        if name == \"events\":",
+            "            command.add_argument(\"--limit\", type=int, help=\"return a bounded page of 1-1000 events\")",
+            "            command.add_argument(\"--after\", type=int, help=\"read events after this global sequence (requires --limit)\")",
+            "            command.add_argument(\"--through\", type=int, help=\"keep the first page's sequence ceiling (requires --limit)\")",
+            "        if args.command == \"events\" and args.limit is None and (",
+            "            args.after is not None or args.through is not None",
+            "        ):",
+            "            raise WorkflowError(\"events --after and --through require --limit\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 63,
+          "excerpt": [
+            "    def event_page(",
+            "        self, run_id: str, *, limit: int, after: int = 0, through: int | None = None,",
+            "    ) -> dict:",
+            "        \"\"\"Read a bounded event page from one committed snapshot.",
+            ""
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "有界事件分页和固定追加前缀游标",
+      "diff_sha256": "f224dea9f2097069e8fa8fab59e9f5b5cf379d132c21aab2c0d213fad1eb0843"
+    },
+    {
+      "sha": "f01d5abe9a68d216e42b8c9d439d0a53f346c924",
+      "subject": "feat: explain persisted task blockers and retry budgets",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/diagnostics.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0010-persisted-run-diagnosis.md",
+        "tests/test_diagnostic_cli.py",
+        "tests/test_diagnostic_journal.py",
+        "tests/test_diagnostics.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 4,
+          "excerpt": [
+            "from .diagnostics import diagnose_run",
+            "        (\"diagnose\", \"explain persisted task blockers and retry budgets\"),",
+            "        elif args.command == \"diagnose\":",
+            "            result = diagnose_run(args.db, args.run_id)"
+          ]
+        },
+        {
+          "path": "checkpointflow/diagnostics.py",
+          "added_lines": 127,
+          "excerpt": [
+            "def _timestamp(value: object, label: str) -> float:",
+            "    try:",
+            "        if type(value) not in (int, float):",
+            "            raise ValueError(\"expected a number\")",
+            "        converted = float(value)",
+            "def diagnose_run(database: Path | str, run_id: str, *, now: float | None = None) -> dict:",
+            "    \"\"\"Summarize one committed checkpoint snapshot and its immediate blockers.",
+            "",
+            "    ``evaluated_at`` is the wall-clock value sampled after reading the snapshot",
+            "    (or the caller's supplied value). It only evaluates stored retry deadlines."
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 39,
+          "excerpt": [
+            "    def read_diagnostic_snapshot(self, run_id: str) -> tuple[dict, dict]:",
+            "        \"\"\"Read persisted execution conditions without loading results or history.",
+            "",
+            "        A caller-owned transaction is left intact. The returned run and task",
+            "        conditions belong to one committed snapshot, including cancellation"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "检查点阻塞、依赖、预算与等待诊断",
+      "diff_sha256": "a3ecae594cb77a1378b9219878d04c7ed88f8f2784e4476c454f4f2d011eb481"
+    },
+    {
+      "sha": "efafde11636782bbe1361a8019bd6f1e33e53c4b",
+      "subject": "feat: report historical task attempts within stable event prefixes",
+      "paths": [
+        "README.md",
+        "checkpointflow/attempts.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0011-task-attempt-history.md",
+        "tests/test_attempt_page_journal.py",
+        "tests/test_attempts.py",
+        "tests/test_attempts_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/attempts.py",
+          "added_lines": 94,
+          "excerpt": [
+            "def _attempt_number(payload: object, label: str) -> int:",
+            "    if not isinstance(payload, dict):",
+            "        raise JournalError(f\"{label} must contain an attempt number\")",
+            "    value = payload.get(\"attempt\")",
+            "    if type(value) is not int or value < 1:",
+            "def _parse_time(value: object) -> datetime | None:",
+            "    if not isinstance(value, str):",
+            "        raise JournalError(\"Attempt timestamps must be text\")",
+            "    try:",
+            "        parsed = datetime.fromisoformat(value)"
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 10,
+          "excerpt": [
+            "from .attempts import report_attempts",
+            "        (\"attempts\", \"show a bounded history of attempts for one task\"),",
+            "        elif name == \"attempts\":",
+            "            command.add_argument(\"--task\", required=True, help=\"task identifier within the run\")",
+            "            command.add_argument(\"--limit\", type=int, default=100, help=\"return 1-1000 attempts (default: 100)\")",
+            "            command.add_argument(\"--after\", type=int, default=0, help=\"read attempts whose start sequence is after this value\")",
+            "            command.add_argument(\"--through\", type=int, help=\"keep the first page's event sequence ceiling\")",
+            "        elif args.command == \"attempts\":"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 87,
+          "excerpt": [
+            "    def read_attempt_page(",
+            "        self, run_id: str, task_id: str, *, limit: int,",
+            "        after: int = 0, through: int | None = None,",
+            "    ) -> dict:",
+            "        \"\"\"Read a page of start/end event pairs at one committed prefix."
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "固定前缀尝试配对分页及时间/进程中断报告",
+      "diff_sha256": "6548c39e97c3124fe5b3150e45335ddd33ed030c7127384109ae0e73345713f2"
+    },
+    {
+      "sha": "c33bb233956ee379b429626a4046e7a54ec01885",
+      "subject": "feat: execute bounded parallel waves with coordinator-owned checkpoints",
+      "paths": [
+        "README.md",
+        "checkpointflow/access.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/parallel.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0012-bounded-parallel-waves.md",
+        "examples/parallel.json",
+        "tests/test_parallel_access.py",
+        "tests/test_parallel_cli.py",
+        "tests/test_parallel_runner.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/access.py",
+          "added_lines": 96,
+          "excerpt": [
+            "class _Access:",
+            "    task_id: str",
+            "    path: Path",
+            "    key: tuple[str, ...]",
+            "    writes: bool",
+            "def _validate_portable_components(task: Task) -> None:",
+            "    if task.op not in (\"write_json\", \"collect\", \"hash_file\") or not isinstance(task.params, dict):",
+            "        return",
+            "    value = task.params.get(\"path\")",
+            "    if not isinstance(value, str):"
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 12,
+          "excerpt": [
+            "    planning.add_argument(\"--jobs\", type=int, default=1, help=\"validate for 1-32 concurrent operations (default: 1)\")",
+            "    running.add_argument(\"--jobs\", type=int, default=1, help=\"run 1-32 operations in bounded waves (default: 1)\")",
+            "        if name == \"resume\":",
+            "            command.add_argument(\"--jobs\", type=int, default=1, help=\"resume with 1-32 concurrent operations (default: 1)\")",
+            "                      \"order\": [task.id for task in validate_workflow(workflow, args.workdir, jobs=args.jobs)]}",
+            "            if args.jobs != 1:",
+            "                result[\"jobs\"] = args.jobs",
+            "            result = run_workflow(load_workflow(args.workflow), args.db, args.workdir, args.run_id, jobs=args.jobs)"
+          ]
+        },
+        {
+          "path": "checkpointflow/parallel.py",
+          "added_lines": 227,
+          "excerpt": [
+            "class _Claim:",
+            "    task: Task",
+            "    attempt: int",
+            "    inputs: dict",
+            "    decision: threading.Event = field(default_factory=threading.Event)",
+            "def _operate(claim: _Claim, root: Path, operation: Callable) -> None:",
+            "    \"\"\"A failed/interrupted dispatch never enables an unknown file operation.\"\"\"",
+            "    try:",
+            "        claim.decision.wait()",
+            "        if claim.accepted:"
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 30,
+          "excerpt": [
+            "def _validate_jobs(jobs: int) -> None:",
+            "    if type(jobs) is not int or not 1 <= jobs <= 32:",
+            "        raise WorkflowError(\"jobs must be an integer from 1 to 32\")",
+            "",
+            "",
+            "def validate_workflow(workflow: Workflow, workdir: Path | str, *, jobs: int = 1):",
+            "    _validate_jobs(jobs)",
+            "    if jobs > 1:",
+            "        from .access import validate_parallel_access",
+            "        validate_parallel_access(ordered, root)"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "受限并行、文件准入、协调器独占日志和停止收敛",
+      "diff_sha256": "e0f6b323d5c48b80f9dcee8fb08093815a86fb3b137e09e416163dd9d494fead"
+    },
+    {
+      "sha": "a8310a794966b75598c0a852614bbbb1746e98af",
+      "subject": "feat: add reproducible scale acceptance and fix Windows path races",
+      "paths": [
+        "README.md",
+        "checkpointflow/operations.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/benchmarks/2026-11-03.json",
+        "docs/design/0013-reproducible-scale-acceptance.md",
+        "tests/test_benchmark.py",
+        "tests/test_safe_path_resolution.py",
+        "tools/benchmark.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/operations.py",
+          "added_lines": 54,
+          "excerpt": [
+            "def _resolution_key(path: PurePath) -> PurePath:",
+            "    \"\"\"Compare resolved DOS/UNC paths independently of an extended prefix.",
+            "",
+            "    Windows non-strict realpath can retain that prefix when a missing parent",
+            "    is created during resolution. Device/volume namespaces are not aliases of",
+            "def _ordinary_windows_component(component: str) -> bool:",
+            "    \"\"\"Whether extended-to-ordinary rebasing preserves a file component.\"\"\"",
+            "    if (component.endswith((\".\", \" \"))",
+            "            or any(character in '<>:\"/\\\\|?*' or ord(character) < 32 for character in component)):",
+            "        return False"
+          ]
+        },
+        {
+          "path": "tools/benchmark.py",
+          "added_lines": 403,
+          "excerpt": [
+            "def _integer(value: object, name: str, low: int, high: int) -> int:",
+            "    if type(value) is not int or not low <= value <= high:",
+            "        raise ValueError(f\"{name} must be an integer from {low} to {high}\")",
+            "    return value",
+            "",
+            "def _integers(values: object, name: str, low: int, high: int) -> tuple[int, ...]:",
+            "    if not isinstance(values, (list, tuple)) or not 1 <= len(values) <= 8:",
+            "        raise ValueError(f\"{name} must contain 1 to 8 unique integers\")",
+            "    result = tuple(_integer(value, name, low, high) for value in values)",
+            "    if len(set(result)) != len(result):"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "可复现规模工具/矩阵，并修复实测Windows路径竞态",
+      "diff_sha256": "cf1ae99aadf33917681bfb17e58702d49a40ae94cad897e6fe5ca1fa2332d2e5"
+    },
+    {
+      "sha": "b001103ed4a0d9c8f102a5867d3a89993ee18666",
+      "subject": "feat: add read-only recovery preflight for recorded files",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/integrity.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0014-read-only-recovery-preflight.md",
+        "tests/test_preflight.py",
+        "tests/test_preflight_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 5,
+          "excerpt": [
+            "from .integrity import check_run, preflight_run",
+            "        (\"preflight\", \"compare recorded input and output fingerprints without resuming the run\"),",
+            "        elif args.command == \"preflight\":",
+            "            result = preflight_run(args.db, args.run_id)",
+            "        if args.command in (\"check\", \"preflight\"):"
+          ]
+        },
+        {
+          "path": "checkpointflow/integrity.py",
+          "added_lines": 92,
+          "excerpt": [
+            "def _recorded_fingerprint(result: object, *, input_file: bool = False) -> tuple[str, dict]:",
+            "    label = \"input\" if input_file else \"artifact\"",
+            "        if input_file:",
+            "            raise WorkflowError(\"successful hash_file result must contain input metadata\")",
+            "        raise WorkflowError(f\"recorded {label} path must be a relative path string\")",
+            "def _compare_file(entry: dict, target: Path) -> dict:",
+            "            entry.update(observed=observed, status=\"ok\" if observed == entry[\"expected\"] else \"modified\")",
+            "def _read_integrity_snapshot(database: Path | str, run_id: str) -> tuple[dict, dict, list[Task], Path]:",
+            "    return run, states, sorted(workflow.tasks, key=lambda task: task.id), root",
+            ""
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "只读输入/产物预检、路径改指和未观测解释",
+      "diff_sha256": "1c27e3f99869d4af4d6ec8881fcf5a252277a6d91541242bacd1fd308e0dff11"
+    },
+    {
+      "sha": "363b242cf89ab0c0b922e33bc5893898f0e3e788",
+      "subject": "feat: gate explicit resume on recorded file evidence",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0014-read-only-recovery-preflight.md",
+        "docs/design/0015-optional-resume-admission.md",
+        "tests/test_resume_preflight.py",
+        "tests/test_resume_preflight_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 8,
+          "excerpt": [
+            "from .runner import ResumePreflightError, cancel_run, inspect_run, resume_run, run_workflow, validate_workflow",
+            "            command.add_argument(\"--preflight\", action=\"store_true\",",
+            "                                 help=\"require recorded file fingerprints to match before resuming\")",
+            "            result = resume_run(args.db, args.run_id, jobs=args.jobs, preflight=args.preflight)",
+            "    except ResumePreflightError as exc:",
+            "        print(json.dumps({\"error\": str(exc), \"type\": type(exc).__name__, \"preflight\": exc.report},",
+            "                         ensure_ascii=True, allow_nan=False), file=sys.stderr)",
+            "        return 1"
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 51,
+          "excerpt": [
+            "class ResumePreflightError(WorkflowError):",
+            "    \"\"\"Recorded file differences prevent an explicitly guarded resume.\"\"\"",
+            "",
+            "    def __init__(self, report: dict):",
+            "        self.report = report",
+            "    def __init__(self, report: dict):",
+            "        self.report = report",
+            "        super().__init__(\"resume preflight rejected recorded file differences\")",
+            "",
+            ""
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "运行锁内恢复准入、拒绝前旧版本/预算保留与取消优先",
+      "diff_sha256": "d070d8dcf621fa5dca198e89568867d4e1e415755f55f2ee283c3f255d0e2b83"
+    },
+    {
+      "sha": "f14fec64428bd69a907597e46243b49280d9d6ef",
+      "subject": "feat: add capped exponential retry backoff",
+      "paths": [
+        "README.md",
+        "checkpointflow/diagnostics.py",
+        "checkpointflow/model.py",
+        "checkpointflow/parallel.py",
+        "checkpointflow/retry.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0016-bounded-exponential-backoff.md",
+        "examples/backoff.json",
+        "tests/test_backoff_model.py",
+        "tests/test_backoff_runner.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/diagnostics.py",
+          "added_lines": 5,
+          "excerpt": [
+            "from .retry import retry_delay",
+            "        expected_delay = None if task.retry is None else task.retry.delay_seconds",
+            "        if task.retry is not None and task.retry.backoff is not None and deadline is not None:",
+            "            expected_delay = retry_delay(task.retry, state[\"attempts\"])",
+            "        elif expected_delay is not None and wait > expected_delay + 1.0:"
+          ]
+        },
+        {
+          "path": "checkpointflow/model.py",
+          "added_lines": 36,
+          "excerpt": [
+            "class BackoffPolicy:",
+            "    \"\"\"An explicit exponential factor and maximum retry delay.\"\"\"",
+            "",
+            "    factor: float",
+            "    max_delay_seconds: float"
+          ]
+        },
+        {
+          "path": "checkpointflow/parallel.py",
+          "added_lines": 4,
+          "excerpt": [
+            "from .retry import is_retryable, retry_delay",
+            "                            delay = retry_delay(policy, claim.attempt)",
+            "                                delay_seconds=delay, error_type=type(error).__name__,",
+            "                                not_before=retry_now() + delay,"
+          ]
+        },
+        {
+          "path": "checkpointflow/retry.py",
+          "added_lines": 19,
+          "excerpt": [
+            "def retry_delay(policy: RetryPolicy, failed_attempt: int) -> float:",
+            "    \"\"\"Return a validated policy's delay after a lifetime failure attempt.",
+            "",
+            "    Workflow validation bounds factors to 10, attempts to 100 and base delays",
+            "    to 60 seconds, so the intermediate exponent remains finite before capping."
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 11,
+          "excerpt": [
+            "from .retry import is_retryable, retry_delay",
+            "    expected_delay = task.retry.delay_seconds",
+            "    if task.retry.backoff is not None:",
+            "        failed_attempt = journal.task_states(run_id)[task.id][\"attempts\"]",
+            "        expected_delay = retry_delay(task.retry, failed_attempt)",
+            "        wait_budget = expected_delay + 1.0 - (time.monotonic() - started)",
+            "        # A policy never schedules more than this attempt's delay into the future.",
+            "        if remaining > expected_delay + 1.0:"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "封顶指数退避、串并行及跨进程剩余等待",
+      "diff_sha256": "cb619605a21d839cc91c7f0ed09453c8b924f7f9f7736e35910ed4bd08b60c71"
+    },
+    {
+      "sha": "57f0616f1e6e7d23e7f7e9270faa342dab5652e7",
+      "subject": "feat: fork cancelled checkpoints with inherited attempt budgets",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/forking.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0017-cancelled-run-forks.md",
+        "tests/test_fork_cli.py",
+        "tests/test_fork_journal.py",
+        "tests/test_forking.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 8,
+          "excerpt": [
+            "from .forking import ForkPreflightError, fork_cancelled_run",
+            "    forking = commands.add_parser(\"fork\", help=\"create a new run from verified cancelled checkpoints\")",
+            "    forking.add_argument(\"source_run_id\")",
+            "    forking.add_argument(\"--run-id\", required=True, help=\"new run identity; attempts are inherited\")",
+            "    forking.add_argument(\"--db\", type=Path, default=Path(\".checkpointflow/journal.sqlite\"))",
+            "        elif args.command == \"fork\":",
+            "            result = fork_cancelled_run(args.db, args.source_run_id, args.run_id)",
+            "    except (ResumePreflightError, ForkPreflightError) as exc:"
+          ]
+        },
+        {
+          "path": "checkpointflow/forking.py",
+          "added_lines": 70,
+          "excerpt": [
+            "class ForkPreflightError(WorkflowError):",
+            "    \"\"\"Current files disagree with the successful source checkpoints.\"\"\"",
+            "",
+            "    def __init__(self, report: dict):",
+            "        self.report = report",
+            "    def __init__(self, report: dict):",
+            "        self.report = report",
+            "        super().__init__(\"fork preflight rejected recorded file differences\")",
+            "",
+            ""
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 75,
+          "excerpt": [
+            "    def fork_cancelled_run(self, source_run_id: str, target_run_id: str) -> None:",
+            "        \"\"\"Create one evidence-reusing child while inheriting lifetime attempts.",
+            "",
+            "        The caller holds both run locks and has checked pinned identity and",
+            "        current file evidence. The transaction rechecks terminal source state"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "取消源新身份派生、原子单子与累计预算继承",
+      "diff_sha256": "99c3142277b6a95830d2b654eb4e79b8ab10298bc711b2fe96d6bcad761c78c1"
+    },
+    {
+      "sha": "d91d11956cbb50cb38fb26bad840ff33f45c239a",
+      "subject": "feat: audit fork lineage and inherited attempt budgets",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/lineage.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0018-lineage-budget-audit.md",
+        "tests/test_lineage.py",
+        "tests/test_lineage_cli.py",
+        "tests/test_lineage_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 13,
+          "excerpt": [
+            "from .lineage import lineage_run",
+            "        (\"lineage\", \"audit inherited and local attempt budgets along a bounded ancestry\"),",
+            "        elif name == \"lineage\":",
+            "            command.description = (",
+            "                \"Read a single read-only snapshot without run locks, task results, file access or migration. \"",
+            "                \"The limit bounds ancestor nodes, not whole-history SQL scans or payload bytes.\"",
+            "            )",
+            "            command.add_argument(\"--limit\", type=int, default=20,"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 138,
+          "excerpt": [
+            "def _decode_fork_provenance(value: str) -> dict:",
+            "    \"\"\"Decode the exact version-one fork record shared by creation and reads.\"\"\"",
+            "    payload = _decode_json(value)",
+            "    required = {\"format_version\", \"source_run_id\", \"attempt_policy\",",
+            "                \"reused_tasks\", \"inherited_attempts\"}",
+            "    def read_lineage_snapshot(self, run_id: str, *, limit: int = 20) -> dict:",
+            "        \"\"\"Read bounded ancestry and lifetime/local attempt evidence atomically.",
+            "",
+            "        Only identity, checkpoint counters, start aggregates and fork payloads",
+            "        are selected. No saved workflow, task result or ordinary event payload"
+          ]
+        },
+        {
+          "path": "checkpointflow/lineage.py",
+          "added_lines": 133,
+          "excerpt": [
+            "def _validate_node(node: dict) -> None:",
+            "    run, tasks, starts = node[\"run\"], node[\"tasks\"], node[\"starts\"]",
+            "    if run[\"status\"] not in _RUN_STATUSES:",
+            "        raise JournalError(\"Invalid stored run status in lineage\")",
+            "    if not isinstance(run[\"digest\"], str) or not run[\"digest\"]:",
+            "def _validate_link(child: dict, source: dict) -> None:",
+            "    \"\"\"Check only links whose two endpoints are in the captured ancestry.\"\"\"",
+            "    payload = child[\"fork\"][\"payload\"]",
+            "    if payload[\"source_run_id\"] != source[\"run\"][\"id\"]:",
+            "        raise JournalError(\"Fork source identity does not match lineage\")"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "只读谱系与逐任务继承/本地计数一致性核验",
+      "diff_sha256": "95c1d635dae45ab503a3524b5cbae61d15b4ac04a402bbed8633095b94ecd4c8"
+    },
+    {
+      "sha": "362721478ba985014ec26c7299a206c54d54b8e1",
+      "subject": "feat: discover run identities with bounded status-filtered pages",
+      "paths": [
+        "README.md",
+        "checkpointflow/catalog.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0019-run-catalog-pages.md",
+        "tests/test_run_page_cli.py",
+        "tests/test_run_page_journal.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/catalog.py",
+          "added_lines": 25,
+          "excerpt": [
+            "def list_runs(",
+            "    database: Path | str, *, limit: int = 100, after: str | None = None,",
+            "    status: str | None = None,",
+            ") -> dict:",
+            "    \"\"\"Read one page of run metadata in binary identity order."
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 15,
+          "excerpt": [
+            "from .catalog import list_runs",
+            "    catalog = commands.add_parser(\"runs\", help=\"list stored run identities and statuses in bounded pages\")",
+            "    catalog.description = (",
+            "        \"Read run metadata in BINARY identity order, not chronology. Pages use independent snapshots; \"",
+            "        \"new identities and status changes prevent a fixed inventory guarantee. \"",
+            "        \"The limit bounds returned rows, not bytes or all SQL scans. \"",
+            "        \"Stored running status does not prove an active executor; cancellation intent is separate.\"",
+            "    )"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 72,
+          "excerpt": [
+            "    def read_run_page(",
+            "        self, *, limit: int = 100, after: str | None = None, status: str | None = None,",
+            "    ) -> dict:",
+            "        \"\"\"Read bounded run metadata from one independent committed snapshot.",
+            ""
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "有界运行身份目录与状态筛选",
+      "diff_sha256": "8beaf227f07300f2563de5ac5257b549fce907765ef2bf513e3e734381ee305e"
+    },
+    {
+      "sha": "7dabe50ff21b8cda5b06dbefc971b3e2260e7e04",
+      "subject": "feat: locate current failed checkpoints across runs",
+      "paths": [
+        "README.md",
+        "checkpointflow/catalog.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0020-current-failure-pages.md",
+        "tests/test_failure_cli.py",
+        "tests/test_failure_pages.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/catalog.py",
+          "added_lines": 19,
+          "excerpt": [
+            "def list_failures(",
+            "    database: Path | str, *, limit: int = 100, after: tuple[str, str] | None = None,",
+            "    run_status: str | None = None, error_limit: int = 500,",
+            ") -> dict:",
+            "    \"\"\"Locate current failed task checkpoints, with bounded error prefixes."
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 19,
+          "excerpt": [
+            "from .catalog import list_failures, list_runs",
+            "    failures = commands.add_parser(\"failures\", help=\"locate current failed task checkpoints across runs\")",
+            "    failures.description = (",
+            "        \"Read current failed checkpoints, not historical failures, in BINARY run/task order. \"",
+            "        \"Pages use independent snapshots; counters include inherited attempts. \"",
+            "        \"Error prefixes are limited characters; row limits do not bound all SQL scans or identity bytes.\"",
+            "    )",
+            "    failures.add_argument(\"--db\", type=Path, default=Path(\".checkpointflow/journal.sqlite\"))"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 90,
+          "excerpt": [
+            "    def read_failure_page(",
+            "        self, *, limit: int = 100, after: tuple[str, str] | None = None,",
+            "        run_status: str | None = None, error_limit: int = 500,",
+            "    ) -> dict:",
+            "        \"\"\"Locate current failed checkpoints in one independent read snapshot."
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "当前失败检查点复合游标定位及SQL错误前缀投影",
+      "diff_sha256": "49a559badbfe088154916ae5a121cb4686d3f1343e8c1c4cc2bd96f368b5d7b2"
+    },
+    {
+      "sha": "9c1ef48a5e493564ff29c25ab5de66e0167d4dc2",
+      "subject": "feat: assert declared input fingerprints before successful reads",
+      "paths": [
+        "README.md",
+        "checkpointflow/fingerprints.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/operations.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0021-declared-input-fingerprints.md",
+        "examples/declared-input.json",
+        "tests/test_declared_input_cli.py",
+        "tests/test_declared_inputs.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/fingerprints.py",
+          "added_lines": 53,
+          "excerpt": [
+            "def expected_fingerprint(value: object) -> dict:",
+            "    \"\"\"Validate an explicit byte-count/SHA256 contract without observing files.\"\"\"",
+            "    if not isinstance(value, dict) or set(value) != {\"bytes\", \"sha256\"}:",
+            "        raise WorkflowError(\"hash_file expected must contain exactly bytes and sha256\")",
+            "    size, digest = value[\"bytes\"], value[\"sha256\"]",
+            "def _file_identity(metadata: os.stat_result) -> tuple:",
+            "    return metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns",
+            "",
+            "",
+            "def observe_file(target: Path) -> dict | None:"
+          ]
+        },
+        {
+          "path": "checkpointflow/integrity.py",
+          "added_lines": 41,
+          "excerpt": [
+            "def _check_declared_input(entry: dict, value: object, root: Path) -> dict:",
+            "    \"\"\"Check a definition's baseline without claiming a successful task read.\"\"\"",
+            "    entry.update(source=\"definition\", path=None, resolved_path=None,",
+            "                 status=\"invalid\", expected=None, observed=None)",
+            "    try:"
+          ]
+        },
+        {
+          "path": "checkpointflow/operations.py",
+          "added_lines": 12,
+          "excerpt": [
+            "from .fingerprints import expected_fingerprint, observe_file",
+            "        \"hash_file\": ({\"path\"}, {\"expected\"}),",
+            "    if task.op == \"hash_file\" and \"expected\" in task.params:",
+            "        expected_fingerprint(task.params[\"expected\"])",
+            "        if \"expected\" in task.params:",
+            "            expected = expected_fingerprint(task.params[\"expected\"])",
+            "            observed = observe_file(source)",
+            "            if observed is None:"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "声明输入摘要断言及预检/执行硬失败政策",
+      "diff_sha256": "af16c612350d1b829358c3ea0911483d4b392b3f69c6a29b1f66ddad88694540"
+    },
+    {
+      "sha": "cb9534416e5eea22e1fbc0d0f7bc9bb980f21e10",
+      "subject": "feat: capture selected input baselines into runnable definitions",
+      "paths": [
+        "README.md",
+        "checkpointflow/baseline.py",
+        "checkpointflow/cli.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0022-explicit-baseline-capture.md",
+        "examples/capture-input.json",
+        "tests/test_baseline_capture.py",
+        "tests/test_baseline_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/baseline.py",
+          "added_lines": 66,
+          "excerpt": [
+            "def capture_inputs(",
+            "    workflow: Workflow, workdir: Path | str, task_ids: tuple[str, ...], *,",
+            "    replace_expected: bool = False,",
+            ") -> Workflow:",
+            "    \"\"\"Return an independent definition after every selected capture succeeds."
+          ]
+        },
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 16,
+          "excerpt": [
+            "from .baseline import capture_inputs",
+            "from .model import WorkflowError, canonical_json, load_workflow, workflow_digest",
+            "    baseline = commands.add_parser(\"baseline\", help=\"capture selected inputs into a new workflow JSON\")",
+            "    baseline.description = (",
+            "        \"Read selected hash_file inputs and emit a runnable workflow only after all captures succeed. \"",
+            "        \"No tasks or journals are created. Existing expected values must match unless replacement \"",
+            "        \"is explicit. Per-file observations are not a cross-file snapshot or execution history.\"",
+            "    )"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "显式采集全部指定输入后返回独立可运行定义",
+      "diff_sha256": "6fa8841235b1b3f456bbecd31187d07ce3ef3963de70d518fd74cef3686b4f23"
+    },
+    {
+      "sha": "a08582e2a74d4b5df8382984eb0b27d42483f3f3",
+      "subject": "fix: report baseline path validation errors without tracebacks",
+      "paths": [
+        "checkpointflow/baseline.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/design/0022-explicit-baseline-capture.md",
+        "tests/test_baseline_capture.py",
+        "tests/test_baseline_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/baseline.py",
+          "added_lines": 6,
+          "excerpt": [
+            "    try:",
+            "        root = Path(workdir).resolve()",
+            "        for task in ordered:",
+            "            validate_operation(task, root)",
+            "    except (OSError, RuntimeError) as exc:",
+            "        raise WorkflowError(f\"cannot validate baseline paths: {exc}\") from exc"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "修复路径校验异常漏出CLI并加入真实边界回归",
+      "diff_sha256": "fe7ac15bfc194d9c043439cc8702aa49a1c1387ddc9ab2032eeb0628e40f5eda"
+    },
+    {
+      "sha": "d9a059d2be84de9da58138bd0b445b1053dccb23",
+      "subject": "feat: verify explicit ordered input supersession before resume",
+      "paths": [
+        "README.md",
+        "checkpointflow/baseline.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/planner.py",
+        "checkpointflow/runner.py",
+        "checkpointflow/supersession.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/SOURCE_REQUIREMENTS.md",
+        "docs/TODO.md",
+        "docs/design/0023-explicit-input-supersession.md",
+        "examples/supersession.json",
+        "tests/test_supersession.py",
+        "tests/test_supersession_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/baseline.py",
+          "added_lines": 2,
+          "excerpt": [
+            "from .supersession import validate_supersession_paths",
+            "        validate_supersession_paths(ordered, root)"
+          ]
+        },
+        {
+          "path": "checkpointflow/integrity.py",
+          "added_lines": 50,
+          "excerpt": [
+            "def _apply_supersession(entry: dict, reader: Task, producer: Task, states: dict,",
+            "                        artifact: dict | None, root: Path) -> None:",
+            "    \"\"\"Substitute verified current evidence while retaining the old fingerprint.\"\"\"",
+            "    proof = {\"task_id\": producer.id, \"status\": \"not_succeeded\"}",
+            "    entry[\"supersession\"] = proof"
+          ]
+        },
+        {
+          "path": "checkpointflow/operations.py",
+          "added_lines": 5,
+          "excerpt": [
+            "        \"hash_file\": ({\"path\"}, {\"expected\", \"superseded_by\"}),",
+            "    if task.op == \"hash_file\" and \"superseded_by\" in task.params:",
+            "        target = task.params[\"superseded_by\"]",
+            "        if not isinstance(target, str) or not target:",
+            "            raise WorkflowError(f\"task {task.id!r}: superseded_by must be a nonempty task identity\")"
+          ]
+        },
+        {
+          "path": "checkpointflow/planner.py",
+          "added_lines": 4,
+          "excerpt": [
+            "from .supersession import supersession_targets",
+            "    result = tuple(ordered)",
+            "    supersession_targets(result)",
+            "    return result"
+          ]
+        },
+        {
+          "path": "checkpointflow/runner.py",
+          "added_lines": 2,
+          "excerpt": [
+            "from .supersession import validate_supersession_paths",
+            "    validate_supersession_paths(ordered, root)"
+          ]
+        },
+        {
+          "path": "checkpointflow/supersession.py",
+          "added_lines": 55,
+          "excerpt": [
+            "def supersession_targets(tasks: tuple[Task, ...] | list[Task]) -> dict[str, str]:",
+            "    \"\"\"Check references and transitive dependency order without filesystem I/O.",
+            "",
+            "    Called after ordinary model/DAG validation. No annotation means no changed",
+            "    dependency semantics. An annotation permits evidence substitution only;",
+            "def validate_supersession_paths(tasks: tuple[Task, ...], root: Path) -> None:",
+            "    \"\"\"Validate current declared paths after ordinary operation validation.\"\"\"",
+            "    from .operations import safe_path  # Keep dependency-only planning free of file operations.",
+            "    by_id = {task.id: task for task in tasks}",
+            "    for reader_id, producer_id in supersession_targets(tasks).items():"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "显式有序覆盖证据，保留原读取与预算",
+      "diff_sha256": "1f032ff9e0b77a2b88e952eabbb49cba39dc0a28302efbc458188976b6f4d1ad"
+    },
+    {
+      "sha": "31f40666856706c30a8488a96d80b0d4a38b5a15",
+      "subject": "feat: verify lineage start ordinals against inherited budgets",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/lineage.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0024-lineage-start-verification.md",
+        "tests/test_lineage_cli.py",
+        "tests/test_lineage_start_audit.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 4,
+          "excerpt": [
+            "            command.add_argument(\"--verify-starts\", action=\"store_true\",",
+            "                                 help=\"stream local start payloads and verify consecutive lifetime attempt labels\")",
+            "            result = lineage_run(args.db, args.run_id, limit=args.limit, task_id=args.task,",
+            "                                 verify_starts=args.verify_starts)"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 84,
+          "excerpt": [
+            "def _unique_json_object(pairs: list[tuple[str, object]]) -> dict:",
+            "    result = {}",
+            "    for key, value in pairs:",
+            "        if key in result:",
+            "            raise ValueError(\"Duplicate JSON object field\")",
+            "def _decode_json(value: str, *, unique_keys: bool = False) -> object:",
+            "        return json.loads(value, parse_constant=_reject_json_constant,",
+            "                          object_pairs_hook=_unique_json_object if unique_keys else None)",
+            "",
+            "def _read_lineage_starts(connection: sqlite3.Connection, run_id: str, tasks: dict,"
+          ]
+        },
+        {
+          "path": "checkpointflow/lineage.py",
+          "added_lines": 26,
+          "excerpt": [
+            "    verify_starts: bool = False,",
+            "    event payloads, task results or files. Explicit verify_starts additionally",
+            "    checks each returned task's local start labels after its inherited budget.",
+            "    Structural provenance errors raise",
+            "    if type(verify_starts) is not bool:",
+            "        raise WorkflowError(\"lineage verify_starts must be a boolean\")",
+            "        captured = journal.read_lineage_snapshot(run_id, limit=limit, verify_starts=verify_starts)",
+            "                if verify_starts:"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "可选真实开始编号与继承预算顺序证明",
+      "diff_sha256": "7e37575260edeab5beaaa3091ae2a4020432139d44a09f6efde884529e12ff52"
+    },
+    {
+      "sha": "dd3938a03fc1314aaec15ddc3a7e81260f3de7fb",
+      "subject": "perf: measure lineage query cost on reproducible logs",
+      "paths": [
+        "README.md",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/benchmarks/2026-11-15-lineage.json",
+        "docs/design/0025-lineage-query-measurement.md",
+        "tests/test_lineage_benchmark.py",
+        "tools/benchmark_lineage.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "tools/benchmark_lineage.py",
+          "added_lines": 286,
+          "excerpt": [
+            "def _identity() -> dict:",
+            "    paths = [*sorted((REPOSITORY / \"checkpointflow\").glob(\"*.py\")),",
+            "             Path(__file__).resolve(), REPOSITORY / \"tools/benchmark.py\"]",
+            "    files = {p.relative_to(REPOSITORY).as_posix(): sha256(p.read_bytes()).hexdigest() for p in paths}",
+            "    return {\"files_sha256\": files, \"sha256\": sha256(_json_bytes(files)).hexdigest()}",
+            "def _fixture(directory: Path, unrelated: int, depth: int, tasks: int, attempts: int, seed: int) -> dict:",
+            "    directory.mkdir()",
+            "    database, work = directory / \"journal.sqlite\", directory / \"absent-work\"",
+            "    workflow = parse_workflow({\"name\": f\"lineage-cost-{seed}\", \"tasks\": [",
+            "        {\"id\": f\"task_{index:04d}\", \"op\": \"hash_file\", \"params\": {\"path\": f\"absent/{index:04d}.bin\"}}"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "可复用真实日志成本工具、故障/等价测试和完整36样本",
+      "diff_sha256": "19b15887aa2c53f2a97ea6b06cdc644472871a16ccaf9bbaa3c43ca679c1f1e4"
+    },
+    {
+      "sha": "13361d0b3e93c26ce6dabba8ae623a152471dd6c",
+      "subject": "feat: preview backup file evidence in an explicit work directory",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0026-mapped-preflight-preview.md",
+        "tests/test_mapped_preflight.py",
+        "tests/test_mapped_preflight_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 6,
+          "excerpt": [
+            "from .integrity import check_run, preflight_mapped_run, preflight_run",
+            "        elif name == \"preflight\":",
+            "            command.add_argument(\"--workdir\", type=Path,",
+            "                                 help=\"preview evidence in an existing target directory; does not change resume\")",
+            "            result = (preflight_run(args.db, args.run_id) if args.workdir is None",
+            "                      else preflight_mapped_run(args.db, args.run_id, args.workdir))"
+          ]
+        },
+        {
+          "path": "checkpointflow/integrity.py",
+          "added_lines": 33,
+          "excerpt": [
+            "def preflight_mapped_run(database: Path | str, run_id: str, workdir: Path | str) -> dict:",
+            "    \"\"\"Preview file evidence in an explicit root without changing any run.",
+            "",
+            "    The saved root is not resolved or read. This does not create an identity,",
+            "    copy files, apply a mapping or authorize resume in the candidate directory.",
+            "def _preflight_report(run: dict, states: dict, tasks: list[Task], root: Path) -> dict:",
+            "    \"\"\"Compare one captured checkpoint set with one selected filesystem root.\"\"\"",
+            "    report = {\"run_id\": run[\"id\"], \"status\": run[\"status\"], \"digest\": run[\"digest\"],"
+          ]
+        },
+        {
+          "path": "checkpointflow/snapshot.py",
+          "added_lines": 35,
+          "excerpt": [
+            "def _stored_definition(run: dict) -> tuple[Workflow, str]:",
+            "    \"\"\"Validate the pinned workflow identity separately from a filesystem root.\"\"\"",
+            "    return workflow, directory",
+            "",
+            "",
+            "def load_run_definition(run: dict, *, resolve_workdir: bool = True) -> tuple[Workflow, Path]:",
+            "    \"\"\"Validate pinned identity, optionally avoiding workdir filesystem access.",
+            "",
+            "    Execution and artifact checks resolve the recorded directory by default.",
+            "    A log-only consumer can retain the lexical path without resolving links"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "旧根不访问的异地文件证据预演与真实旧版兼容",
+      "diff_sha256": "29fdb4b7985b5b7694f7f5ff25c5318eff30c5c7bacdf6294b82148b51497476"
+    },
+    {
+      "sha": "e2fa769930353622e6e66721d3a8bdc717552c80",
+      "subject": "feat: create mapped fork identities without resetting lifetime budgets",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/forking.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/lineage.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0027-explicit-mapped-forks.md",
+        "tests/test_mapped_fork.py",
+        "tests/test_mapped_fork_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 5,
+          "excerpt": [
+            "from .forking import ForkPreflightError, fork_cancelled_run, fork_mapped_run",
+            "    forking.add_argument(\"--workdir\", type=Path,",
+            "                         help=\"explicitly map a new identity to this verified existing directory\")",
+            "            result = (fork_cancelled_run(args.db, args.source_run_id, args.run_id) if args.workdir is None",
+            "                      else fork_mapped_run(args.db, args.source_run_id, args.run_id, args.workdir))"
+          ]
+        },
+        {
+          "path": "checkpointflow/forking.py",
+          "added_lines": 71,
+          "excerpt": [
+            "def _validate_source_checkpoints(states: dict, ordered) -> None:",
+            "    if set(states) != {task.id for task in ordered}:",
+            "        raise WorkflowError(\"stored task checkpoints do not match the workflow\")",
+            "    for task in ordered:",
+            "        state = states[task.id]",
+            "def fork_mapped_run(database: Path | str, source_run_id: str, target_run_id: str,",
+            "                    workdir: Path | str) -> dict:",
+            "    \"\"\"Create a separately resumed mapped identity from confirmed cancellation.",
+            "",
+            "    File evidence is computed from the exact captured source snapshot which"
+          ]
+        },
+        {
+          "path": "checkpointflow/journal.py",
+          "added_lines": 62,
+          "excerpt": [
+            "def _validate_mapping_roots(value: object) -> dict:",
+            "    if not isinstance(value, dict) or set(value) != {\"source_workdir\", \"target_workdir\"}:",
+            "        raise JournalError(\"Invalid mapped fork provenance\")",
+            "    for root in value.values():",
+            "        if (not isinstance(root, str) or not root or \"\\0\" in root",
+            "    def fork_mapped_run(self, source_run_id: str, target_run_id: str, workdir: str, *,",
+            "                        expected_source: dict, expected_states: dict) -> None:",
+            "        \"\"\"Create a v2 mapped fork bound to the caller's verified snapshot.\"\"\"",
+            "        if (not isinstance(workdir, str) or not workdir or \"\\0\" in workdir",
+            "                or not Path(workdir).is_absolute()):"
+          ]
+        },
+        {
+          "path": "checkpointflow/lineage.py",
+          "added_lines": 2,
+          "excerpt": [
+            "        if fork is not None and fork[\"payload\"][\"format_version\"] == 2:",
+            "            runs[-1][\"mapping\"] = fork[\"payload\"][\"mapping\"]"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "取消源显式映射新身份及原子快照/预算重检",
+      "diff_sha256": "02dd5ce4ef87791ca52a22713ce37ac6f68f2628c6ab6bef6caf75d95642f852"
+    },
+    {
+      "sha": "6b25da8d17699fac7b3592c4ebce2d5c6032efa0",
+      "subject": "feat: inventory recorded file versions without reading working files",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/manifest.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0028-recorded-file-manifests.md",
+        "tests/test_manifest.py",
+        "tests/test_manifest_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 6,
+          "excerpt": [
+            "from .manifest import build_manifest",
+            "        (\"manifest\", \"inventory recorded file fingerprints without accessing the work directory\"),",
+            "        elif name == \"manifest\":",
+            "            command.add_argument(\"--task\", action=\"append\", help=\"select a file task; repeat for up to 1000 tasks\")",
+            "        elif args.command == \"manifest\":",
+            "            result = build_manifest(args.db, args.run_id, task_ids=None if args.task is None else tuple(args.task))"
+          ]
+        },
+        {
+          "path": "checkpointflow/manifest.py",
+          "added_lines": 171,
+          "excerpt": [
+            "def _selection(value: tuple[str, ...] | None) -> tuple[str, ...] | None:",
+            "    if value is None:",
+            "        return None",
+            "    if (not isinstance(value, tuple) or not 1 <= len(value) <= _MAX_TASKS",
+            "            or any(not isinstance(task_id, str) or not task_id or \"\\0\" in task_id for task_id in value)",
+            "def _declared_path(value: object) -> str:",
+            "    # A declaration is a label, never resolved or joined to a host path here.",
+            "    if not isinstance(value, str) or not value or \"\\0\" in value:",
+            "        raise WorkflowError(\"manifest file task must declare a nonempty path string\")",
+            "    return value"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "只读历史文件版本清单、多版本和未观测范围",
+      "diff_sha256": "03fdba2ab0c014b685422f8454d7bb9c8998f669b78608866cb53405e813e81e"
+    },
+    {
+      "sha": "b2489efcab836aa0ca3874bcac8959b32a44515d",
+      "subject": "feat: verify explicitly selected checkpoint file versions",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/filecheck.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0029-selected-checkpoint-file-versions.md",
+        "tests/test_filecheck.py",
+        "tests/test_filecheck_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 8,
+          "excerpt": [
+            "from .filecheck import verify_files",
+            "        (\"verify-files\", \"check explicit successful task file versions in an existing candidate directory\"),",
+            "        elif name == \"verify-files\":",
+            "            command.add_argument(\"--task\", action=\"append\", required=True, help=\"choose successful checkpoint versions by task id\")",
+            "            command.add_argument(\"--workdir\", type=Path, required=True, help=\"existing candidate directory; no files are copied\")",
+            "        elif args.command == \"verify-files\":",
+            "            result = verify_files(args.db, args.run_id, args.workdir, task_ids=tuple(args.task))",
+            "        if args.command in (\"check\", \"preflight\", \"lineage\", \"verify-files\"):"
+          ]
+        },
+        {
+          "path": "checkpointflow/filecheck.py",
+          "added_lines": 80,
+          "excerpt": [
+            "def _host_label(label: str) -> None:",
+            "    path = Path(label)",
+            "    if path.anchor or PureWindowsPath(label).drive or path.as_posix() != label:",
+            "        raise WorkflowError(\"selected historical path is not a relative POSIX label on this host\")",
+            "    if os.name == \"nt\" and any(not _ordinary_windows_component(part) for part in path.parts):",
+            "def verify_files(database: Path | str, run_id: str, workdir: Path | str, *,",
+            "                 task_ids: tuple[str, ...]) -> dict:",
+            "    \"\"\"Observe one explicitly chosen historical fingerprint per relative path.",
+            "",
+            "    The inventory comes from one committed log snapshot, then each selected"
+          ]
+        },
+        {
+          "path": "checkpointflow/snapshot.py",
+          "added_lines": 7,
+          "excerpt": [
+            "def resolve_mapped_workdir(workdir: Path | str) -> Path:",
+            "    \"\"\"Resolve an explicitly selected existing candidate without any saved root IO.\"\"\"",
+            "    return target"
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "按成功任务明确版本选择和候选内容核对",
+      "diff_sha256": "2eb21874fce9d879769f0432bcf8d1de28c1850de2a6298d2bde8f3fa18c5dd7"
+    },
+    {
+      "sha": "970d56333201cb1f1b5d41b6e59c8caf9b210860",
+      "subject": "feat: copy selected file versions with verified no-replace publication",
+      "paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/copying.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0030-selected-file-copy-publication.md",
+        "tests/test_copying.py",
+        "tests/test_copying_cli.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "checkpointflow/cli.py",
+          "added_lines": 12,
+          "excerpt": [
+            "from .copying import FileCopyError, FileCopyInterrupted, copy_files",
+            "        (\"copy-files\", \"copy explicit successful file versions to a new directory without overwriting\"),",
+            "        elif name == \"copy-files\":",
+            "            command.add_argument(\"--task\", action=\"append\", required=True, help=\"choose successful file versions by task id\")",
+            "            command.add_argument(\"--workdir\", type=Path, required=True, help=\"existing source directory\")",
+            "            command.add_argument(\"--output\", type=Path, required=True, help=\"new output directory; parent must exist\")",
+            "        elif args.command == \"copy-files\":",
+            "            result = copy_files(args.db, args.run_id, args.workdir, args.output, task_ids=tuple(args.task))"
+          ]
+        },
+        {
+          "path": "checkpointflow/copying.py",
+          "added_lines": 244,
+          "excerpt": [
+            "class FileCopyError(WorkflowError):",
+            "    \"\"\"A source check or copy failed; report describes retained output progress.\"\"\"",
+            "    def __init__(self, message: str, report: dict):",
+            "        self.report = report",
+            "        super().__init__(message)",
+            "    def __init__(self, message: str, report: dict):",
+            "        self.report = report",
+            "        super().__init__(message)",
+            "",
+            ""
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "真实流式复制、暂存/发布独立复核及不覆盖/失败进度",
+      "diff_sha256": "c214defc6630622d5e40fb598b6f2b54459732351a029988314b872ae0bec981"
+    },
+    {
+      "sha": "563c9f6a176d6d18552e810b9852040cb0b48185",
+      "subject": "feat: compare lineage index candidates on stopped snapshots",
+      "paths": [
+        "README.md",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/benchmarks/2026-11-21-lineage-indexes.json",
+        "docs/design/0031-lineage-index-comparison.md",
+        "tests/test_lineage_benchmark.py",
+        "tools/benchmark_lineage.py"
+      ],
+      "implementation_samples": [
+        {
+          "path": "tools/benchmark_lineage.py",
+          "added_lines": 135,
+          "excerpt": [
+            "def _data_identity(connection) -> dict:",
+            "    \"\"\"Hash every fixture table value, including saved definitions and times.\"\"\"",
+            "    digest = sha256()",
+            "    for table, order in ((\"runs\", \"id COLLATE BINARY\"), (\"tasks\", \"run_id COLLATE BINARY, task_id COLLATE BINARY\"),",
+            "                         (\"events\", \"seq\"), (\"sqlite_sequence\", \"name\")):",
+            "def _index_copy(source: Path, directory: Path, arm: str) -> tuple[Path, dict]:",
+            "    \"\"\"SQLite backup to a new owned directory; retain it on any failure.\"\"\"",
+            "    ddl = _INDEX_ARMS[arm]",
+            "    directory.mkdir()",
+            "    database = directory / \"journal.sqlite\""
+          ]
+        }
+      ],
+      "classification": "effective",
+      "reason": "可复用三臂索引对照、故障/旧版测试和完整108样本",
+      "diff_sha256": "ed3e4070430e761c4b784a108c0f1fe3f1674ef40a04af436d5245e460a98420"
+    }
+  ],
+  "sealed_milestones": [
+    {
+      "milestone": 1,
+      "start": "0cbbb15ce0346c06b0445556a77d0f9fc9bf1ab1",
+      "end": "088453c7be6e8721a58df76b10fc700a0d2eb3e2",
+      "changed_paths": [
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/locking.py",
+        "checkpointflow/model.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/planner.py",
+        "checkpointflow/runner.py",
+        "examples/recovery.json",
+        "tests/test_cli_integration.py",
+        "tests/test_journal.py",
+        "tests/test_planner.py",
+        "tests/test_runner.py",
+        "tools/build_zipapp.py"
+      ]
+    },
+    {
+      "milestone": 2,
+      "start": "088453c7be6e8721a58df76b10fc700a0d2eb3e2",
+      "end": "bb7893570c75410124a0c7e9cf4be58a2fed3248",
+      "changed_paths": [
+        ".gitattributes",
+        ".github/workflows/ci.yml",
+        "AGENTS.md",
+        "README.md",
+        "checkpointflow/operations.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/SOURCE_REQUIREMENTS.md",
+        "docs/TODO.md",
+        "docs/design/0001-durable-runner.md",
+        "docs/design/0002-convergent-publication.md",
+        "tests/test_operations.py",
+        "tests/test_publication_recovery.py"
+      ]
+    },
+    {
+      "milestone": 3,
+      "start": "bb7893570c75410124a0c7e9cf4be58a2fed3248",
+      "end": "dec6e4fd025c39791603c73ce0936fbaa3f878b1",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/runner.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0003-read-only-integrity.md",
+        "tests/test_cli_integration.py",
+        "tests/test_integrity.py",
+        "tests/test_integrity_cli.py",
+        "tests/test_journal.py"
+      ]
+    },
+    {
+      "milestone": 4,
+      "start": "dec6e4fd025c39791603c73ce0936fbaa3f878b1",
+      "end": "d3a31d347cf2232aaf6a5b0b3ef5db3a85f7789e",
+      "changed_paths": [
+        "AGENTS.md",
+        "README.md",
+        "checkpointflow/backup.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/exporting.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/model.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/retry.py",
+        "checkpointflow/runner.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0004-consistent-journal-backup.md",
+        "docs/design/0005-bounded-task-retries.md",
+        "docs/design/0006-consistent-run-export.md",
+        "docs/design/0007-durable-retry-deadlines.md",
+        "docs/design/0008-durable-cancellation.md",
+        "examples/retry.json",
+        "tests/test_backup.py",
+        "tests/test_backup_cli.py",
+        "tests/test_cancellation_cli.py",
+        "tests/test_cancellation_journal.py",
+        "tests/test_cancellation_runner.py",
+        "tests/test_cli_integration.py",
+        "tests/test_export.py",
+        "tests/test_export_cli.py",
+        "tests/test_export_journal.py",
+        "tests/test_journal.py",
+        "tests/test_retry_cli.py",
+        "tests/test_retry_deadline_cli.py",
+        "tests/test_retry_deadline_journal.py",
+        "tests/test_retry_deadline_runner.py",
+        "tests/test_retry_journal.py",
+        "tests/test_retry_model.py",
+        "tests/test_retry_runner.py"
+      ]
+    },
+    {
+      "milestone": 5,
+      "start": "d3a31d347cf2232aaf6a5b0b3ef5db3a85f7789e",
+      "end": "a8310a794966b75598c0a852614bbbb1746e98af",
+      "changed_paths": [
+        "AGENTS.md",
+        "README.md",
+        "checkpointflow/access.py",
+        "checkpointflow/attempts.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/diagnostics.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/parallel.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/SOURCE_REQUIREMENTS.md",
+        "docs/TODO.md",
+        "docs/benchmarks/2026-11-03.json",
+        "docs/design/0009-bounded-event-pages.md",
+        "docs/design/0010-persisted-run-diagnosis.md",
+        "docs/design/0011-task-attempt-history.md",
+        "docs/design/0012-bounded-parallel-waves.md",
+        "docs/design/0013-reproducible-scale-acceptance.md",
+        "examples/parallel.json",
+        "tests/test_attempt_page_journal.py",
+        "tests/test_attempts.py",
+        "tests/test_attempts_cli.py",
+        "tests/test_benchmark.py",
+        "tests/test_diagnostic_cli.py",
+        "tests/test_diagnostic_journal.py",
+        "tests/test_diagnostics.py",
+        "tests/test_event_pages_cli.py",
+        "tests/test_event_pages_journal.py",
+        "tests/test_parallel_access.py",
+        "tests/test_parallel_cli.py",
+        "tests/test_parallel_runner.py",
+        "tests/test_safe_path_resolution.py",
+        "tools/benchmark.py"
+      ]
+    },
+    {
+      "milestone": 6,
+      "start": "a8310a794966b75598c0a852614bbbb1746e98af",
+      "end": "363b242cf89ab0c0b922e33bc5893898f0e3e788",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0014-read-only-recovery-preflight.md",
+        "docs/design/0015-optional-resume-admission.md",
+        "tests/test_preflight.py",
+        "tests/test_preflight_cli.py",
+        "tests/test_resume_preflight.py",
+        "tests/test_resume_preflight_cli.py"
+      ]
+    },
+    {
+      "milestone": 7,
+      "start": "363b242cf89ab0c0b922e33bc5893898f0e3e788",
+      "end": "57f0616f1e6e7d23e7f7e9270faa342dab5652e7",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/diagnostics.py",
+        "checkpointflow/forking.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/model.py",
+        "checkpointflow/parallel.py",
+        "checkpointflow/retry.py",
+        "checkpointflow/runner.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0016-bounded-exponential-backoff.md",
+        "docs/design/0017-cancelled-run-forks.md",
+        "examples/backoff.json",
+        "tests/test_backoff_model.py",
+        "tests/test_backoff_runner.py",
+        "tests/test_fork_cli.py",
+        "tests/test_fork_journal.py",
+        "tests/test_forking.py"
+      ]
+    },
+    {
+      "milestone": 8,
+      "start": "57f0616f1e6e7d23e7f7e9270faa342dab5652e7",
+      "end": "d91d11956cbb50cb38fb26bad840ff33f45c239a",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/lineage.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0018-lineage-budget-audit.md",
+        "tests/test_lineage.py",
+        "tests/test_lineage_cli.py",
+        "tests/test_lineage_journal.py"
+      ]
+    },
+    {
+      "milestone": 9,
+      "start": "d91d11956cbb50cb38fb26bad840ff33f45c239a",
+      "end": "7dabe50ff21b8cda5b06dbefc971b3e2260e7e04",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/catalog.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0019-run-catalog-pages.md",
+        "docs/design/0020-current-failure-pages.md",
+        "tests/test_failure_cli.py",
+        "tests/test_failure_pages.py",
+        "tests/test_run_page_cli.py",
+        "tests/test_run_page_journal.py"
+      ]
+    },
+    {
+      "milestone": 10,
+      "start": "7dabe50ff21b8cda5b06dbefc971b3e2260e7e04",
+      "end": "d9a059d2be84de9da58138bd0b445b1053dccb23",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/baseline.py",
+        "checkpointflow/cli.py",
+        "checkpointflow/fingerprints.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/operations.py",
+        "checkpointflow/planner.py",
+        "checkpointflow/runner.py",
+        "checkpointflow/supersession.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/SOURCE_REQUIREMENTS.md",
+        "docs/TODO.md",
+        "docs/design/0021-declared-input-fingerprints.md",
+        "docs/design/0022-explicit-baseline-capture.md",
+        "docs/design/0023-explicit-input-supersession.md",
+        "examples/capture-input.json",
+        "examples/declared-input.json",
+        "examples/supersession.json",
+        "tests/test_baseline_capture.py",
+        "tests/test_baseline_cli.py",
+        "tests/test_declared_input_cli.py",
+        "tests/test_declared_inputs.py",
+        "tests/test_supersession.py",
+        "tests/test_supersession_cli.py"
+      ]
+    },
+    {
+      "milestone": 11,
+      "start": "d9a059d2be84de9da58138bd0b445b1053dccb23",
+      "end": "dd3938a03fc1314aaec15ddc3a7e81260f3de7fb",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/lineage.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/benchmarks/2026-11-15-lineage.json",
+        "docs/design/0024-lineage-start-verification.md",
+        "docs/design/0025-lineage-query-measurement.md",
+        "tests/test_lineage_benchmark.py",
+        "tests/test_lineage_cli.py",
+        "tests/test_lineage_start_audit.py",
+        "tools/benchmark_lineage.py"
+      ]
+    },
+    {
+      "milestone": 12,
+      "start": "dd3938a03fc1314aaec15ddc3a7e81260f3de7fb",
+      "end": "e2fa769930353622e6e66721d3a8bdc717552c80",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/forking.py",
+        "checkpointflow/integrity.py",
+        "checkpointflow/journal.py",
+        "checkpointflow/lineage.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0026-mapped-preflight-preview.md",
+        "docs/design/0027-explicit-mapped-forks.md",
+        "tests/test_mapped_fork.py",
+        "tests/test_mapped_fork_cli.py",
+        "tests/test_mapped_preflight.py",
+        "tests/test_mapped_preflight_cli.py"
+      ]
+    },
+    {
+      "milestone": 13,
+      "start": "e2fa769930353622e6e66721d3a8bdc717552c80",
+      "end": "b2489efcab836aa0ca3874bcac8959b32a44515d",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/filecheck.py",
+        "checkpointflow/manifest.py",
+        "checkpointflow/snapshot.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0028-recorded-file-manifests.md",
+        "docs/design/0029-selected-checkpoint-file-versions.md",
+        "tests/test_filecheck.py",
+        "tests/test_filecheck_cli.py",
+        "tests/test_manifest.py",
+        "tests/test_manifest_cli.py"
+      ]
+    },
+    {
+      "milestone": 14,
+      "start": "b2489efcab836aa0ca3874bcac8959b32a44515d",
+      "end": "970d56333201cb1f1b5d41b6e59c8caf9b210860",
+      "changed_paths": [
+        "README.md",
+        "checkpointflow/cli.py",
+        "checkpointflow/copying.py",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/design/0030-selected-file-copy-publication.md",
+        "tests/test_copying.py",
+        "tests/test_copying_cli.py"
+      ]
+    },
+    {
+      "milestone": 15,
+      "start": "970d56333201cb1f1b5d41b6e59c8caf9b210860",
+      "end": "563c9f6a176d6d18552e810b9852040cb0b48185",
+      "changed_paths": [
+        "README.md",
+        "docs/DEVELOPMENT.md",
+        "docs/MILESTONES.md",
+        "docs/ROADMAP.md",
+        "docs/TODO.md",
+        "docs/benchmarks/2026-11-21-lineage-indexes.json",
+        "docs/design/0031-lineage-index-comparison.md",
+        "tests/test_lineage_benchmark.py",
+        "tools/benchmark_lineage.py"
+      ]
+    }
+  ],
+  "quality": {
+    "local_total": 754,
+    "local_passed": 742,
+    "local_skipped": 12,
+    "seconds": 282.682,
+    "new_tests": 20,
+    "archive_commands": 25,
+    "current_commit_remote_ci": "pending until commit/push, not claimed here"
+  },
+  "review": "single-agent actual diff and evidence audit, no invented human or independent review",
+  "external_collection_eligibility": "unconfirmed, source exclusions/new AI-assisted repo disclosed"
+}

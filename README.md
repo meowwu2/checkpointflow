@@ -452,6 +452,31 @@ Python API 为 copying.copy_files(database, run_id, workdir, output, task_ids=("
 调用方应停止原执行器并避免并发改写源/输出目录；当前没有目录级原子发布或跨文件快照保证。
 详情见[所选文件复制与分文件发布](docs/design/0030-selected-file-copy-publication.md)。
 
+## 只读复核已保存的复制报告
+
+将 copy-files 成功 stdout 或失败/中断时的完整 stderr 保存为 UTF-8 JSON 后，可检查明确指定的现有目录：
+
+```sh
+python -m checkpointflow check-copy saved-copy.json --workdir .local/supersession/copied --max-entries 1000
+```
+
+支持原 selected-file-copy v1 报告及含 copy 的 FileCopyError/FileCopyInterrupted 错误包装。
+PowerShell 保存时使用 `Out-File -Encoding utf8`；带 UTF-8 BOM 的报告可读。API 为
+`copycheck.check_copy(report_dict, workdir, max_entries=1000)`，文件加载另用 `copycheck.load_copy_report(path)`。
+报告根只作标签，实际读取 --workdir，原日志和源目录可离线。指纹和进度作为声明参考，不认证来源、历史或文件归属。
+
+新报告分别列出 target/staging 的当前匹配、缺失、漂移、非常规、链接、不可读或非法状态，保留原 published/verified/phase。
+同字节的目标即使匹配，原 published=null/false 仍不变。selected_bytes_match 仅表示所选目标字节匹配；
+ok 还要求已报告暂存为匹配或缺失、目录枚举完整且根检查无异常。它不授予恢复、覆盖或删除许可。
+枚举只读元数据，不读取未列出文件的内容；目录内链接/重解析点不跟随，unlisted 不推断是谁创建。
+
+文件输入最多 8 MiB，严格拒绝重复 JSON 键和非有限数字；引用部分须为 v1 的一致进度及合法指纹。
+最多 1000 个文件，单标签最多 4096 UTF-8 字节，目标/相对暂存标签合计最多 2 MiB，保守拒绝别名与祖先冲突。
+--max-entries 为 1..10000，默认 1000，计入已知文件和目录；截断明确 complete=false，不提供跨次固定枚举。
+条目数不限制全部指纹字节或耗时。退出 0 表示上述核对范围通过，差异/无法核对/枚举截断返回 JSON 并退出 1，
+参数/报告/根错误退出 2，中断 130。没有报告的硬退出不自动重建证据；原失败目录仍不能继续复制，不作任何清理。
+调用方须停止写入；报告不是跨文件原子快照。详见[保存复制报告的只读复核](docs/design/0032-saved-copy-reconciliation.md)。
+
 ## 在新目录预演备份文件证据
 
 停止原执行器、取得上节日志备份，并自行复制文件到新的目标目录后，可以只读核对：
@@ -635,6 +660,8 @@ python tools/benchmark_lineage.py --output .local/lineage-indexes --compare-inde
 - [显式检查点文件版本核对](docs/design/0029-selected-checkpoint-file-versions.md)
 - [所选文件复制与保守发布](docs/design/0030-selected-file-copy-publication.md)
 - [谱系候选索引对照与实测取舍](docs/design/0031-lineage-index-comparison.md)
+- [保存复制报告的只读复核](docs/design/0032-saved-copy-reconciliation.md)
+- [最终提交有效性核查](docs/COMMIT_AUDIT.md)
 - [开发、测试与过程记录](docs/DEVELOPMENT.md)
 - [连续开发里程碑](docs/MILESTONES.md)
 - [开发路线与最终验收](docs/ROADMAP.md)
